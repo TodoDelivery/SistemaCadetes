@@ -7,8 +7,9 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <title>Todo Delivery - Modo Ruta & Cobro</title>
-  <link rel="icon" type="image/svg+xml" href="../pruebas_pedidos/images/logo.svg" />
-  <link rel="apple-touch-icon" href="../pruebas_pedidos/images/logo.svg" />
+  <link rel="icon" type="image/svg+xml" href="../images/icons/icon.svg" />
+  <link rel="apple-touch-icon" href="../images/icons/apple-touch-icon.png" />
+  <link rel="manifest" href="../manifest.webmanifest" />
   
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -18,6 +19,8 @@
   <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" />
   <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
   <link rel="stylesheet" href="../Styles/mapa_td.css" />
+  <!-- Resumen del viaje para poca señal (Scripts/resumen_viaje.js) -->
+  <link rel="stylesheet" href="../Styles/resumen_viaje.css" />
 
 
   <style>
@@ -49,6 +52,20 @@
     /* Sin mapa (sin WebGL o sin red): aviso discreto en lugar del lienzo vacío */
     #mapFallback { display: none; }
     #liveMap.sin-mapa + #mapFallback { display: flex; }
+    /* Resumen del viaje (poca señal): ocupa el hueco entre el banner y la hoja, dejando lugar a los botones
+       que flotan arriba de la hoja. Los bordes los calcula ajustarMarcoResumen() */
+    .resumen-marco {
+      position: absolute; z-index: 5; left: 12px; right: 12px;
+      top: var(--resumen-arriba, 120px); bottom: var(--resumen-abajo, 360px);
+      pointer-events: none;
+    }
+    .resumen-marco .td-resumen {
+      pointer-events: auto; border-radius: 24px;
+      border: 1px solid rgba(255, 255, 255, .07); box-shadow: 0 18px 40px rgba(0, 0, 0, .55);
+    }
+    body.con-resumen #btnCompass, body.con-resumen #btnTilt, body.con-resumen #btnRecenter { display: none; }
+    #btnResumen[aria-pressed="true"] { border-color: rgba(var(--etapa-rgb), .6); color: var(--etapa); }
+    #btnResumen.aviso { border-color: rgba(255, 200, 0, .7); color: #FFC800; }
 
     /* ---------- Banner de navegación ---------- */
     .nav-card {
@@ -309,6 +326,8 @@
       <div id="mapFallback" class="absolute inset-0 z-0 items-center justify-center text-center px-10 text-xs font-bold text-brand-textMuted">
         No se pudo cargar el mapa. La navegación por texto sigue funcionando.
       </div>
+      <!-- Resumen del viaje para poca señal (lo arma Scripts/resumen_viaje.js) -->
+      <div id="marcoResumen" class="resumen-marco"></div>
 
       <!-- Banner de navegación: próxima maniobra, calle y llegada estimada -->
       <header id="navBanner" class="nav-card entra-arriba relative z-10 mx-3 mt-[max(0.75rem,env(safe-area-inset-top))] p-3">
@@ -356,6 +375,11 @@
 
         <!-- Controles del mapa, pegados arriba de la hoja sea cual sea su alto -->
         <div class="map-controles">
+          <button type="button" id="btnResumen" class="map-btn" title="Ver el resumen del viaje" aria-label="Ver el resumen del viaje" aria-pressed="false">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M4 6h16M4 12h10M4 18h7"></path>
+            </svg>
+          </button>
           <button type="button" id="btnCompass" onclick="toggleCompassMode()" class="map-btn" title="Seguir la brújula" aria-label="Seguir la brújula" aria-pressed="false">
             <svg id="compassNeedle" class="w-7 h-7" viewBox="0 0 24 24" aria-hidden="true">
               <path d="M12 2.5 15.2 12H8.8z" fill="#FF3B30"></path>
@@ -679,17 +703,20 @@
   <!-- LÓGICA DE CONTROL, MAPA, REALTIME & NAVEGACIÓN   -->
   <!-- ======================================================== -->
   <script type="module">
-    import { supabase } from '../Scripts/conexion_supabase.js';
+    import { supabase, SUPABASE_URL, SUPABASE_ANON_KEY } from '../Scripts/conexion_supabase.js';
+    import { crearResumenViaje, vigilarConexion, esperarMapaListo, asegurarMapLibre, ESPERA_MAPA_MS } from '../Scripts/resumen_viaje.js';
+    import { encolarEstado, estadoPendiente, reintentarEstadosPendientes, vigilarEstadosPendientes } from '../Scripts/estados_pendientes.js';
     import { COMISION_POR_DEFECTO, obtenerComision, repartir, comisionDelPedido, seguirComision } from '../Scripts/comision.js';
     import {
       iniciarSuscripcionPedidoActivo,
       enviarMensajeChat,
       mensajeChatGuardado,
       actualizarEstadoPedidoEnCurso,
-      desconectarPedidoActivo
+      desconectarPedidoActivo,
+      resincronizarPedidoActivo
     } from '../Scripts/conexion_rt_pedido_en_curso.js';
     import { iniciarColaCadete } from '../Scripts/cola_cadete.js';
-    import { cargarEstiloMapa, crearPin, mostrarDireccion } from '../Scripts/mapa_td.js';
+    import { cargarEstiloMapa, crearPin, mostrarDireccion, direccionDePunto } from '../Scripts/mapa_td.js';
 
     let stage = 1; // 1: Al local, 2: Retirado / Al cliente
     let comision = COMISION_POR_DEFECTO; // % que se rinde a la empresa (lo edita el admin)
@@ -731,6 +758,21 @@
 
     let cadeteActual = null;
     let storageKey = 'active_order';
+
+    // Modo "poca señal" (Scripts/resumen_viaje.js): resumen en el lugar del mapa y sondeo de red.
+    // El GPS del celular anda sin datos, así que el resumen sigue mostrando distancia y rumbo al destino.
+    let resumen = null;
+    let red = null;
+    let senal = 'desconocida';      // 'buena' | 'lenta' | 'sin_red' (lo dice el sondeo)
+    let mapaDibujado = false;       // el mapa terminó de dibujarse (no solo cargó el estilo)
+    let mapaFallo = false;          // sin MapLibre/WebGL, o no terminó en ESPERA_MAPA_MS
+    let preferenciaVista = 'auto';  // 'auto' | 'resumen' | 'mapa' (lo que eligió con el botón)
+    let ultimoFixGps = 0;           // última lectura real del GPS (sin ella no se muestra "Vos" en el esquema)
+    let ultimaActualizacion = 0;    // última vez que se leyó el pedido del servidor
+    let hayCambioSinMandar = false; // un "retiré" quedó guardado sin señal (estados_pendientes.js)
+    // El service worker guarda una copia de esta pantalla para abrirla sin señal (sw.js)
+    if ('serviceWorker' in navigator) navigator.serviceWorker.register('../sw.js').catch(() => {});
+    const direccionesTexto = { org: '', dest: '' };
 
     // -------------------------------------------------------------------------
     // 1. CARGA DE DATOS REALES (LOCALSTORAGE & SUPABASE)
@@ -780,8 +822,16 @@
       // 3. Renderizar textos e interfaz
       renderizarDatosPedido();
 
-      // 4. Iniciar GPS y Mapa (MapLibre)
+      // 3b. Si el pedido ya va hacia el cliente (o el "retiré" quedó guardado sin señal), se retoma en la etapa 2
+      const pendiente = estadoPendiente(pedidoActivo.id_pedido);
+      if (pedidoActivo.estado_pedido === 'en_camino_entrega' || pendiente?.estado === 'en_camino_entrega') {
+        stage = 2;
+        aplicarEtapaEntrega({ animar: false });
+      }
+
+      // 4. Iniciar GPS y Mapa (MapLibre), y el resumen para poca señal
       iniciarRastreoGPSYMapa();
+      iniciarModoPocaSenal();
       setTimeout(() => document.getElementById('stageBar1')?.classList.add('llena'), 350);
 
       // 5. Iniciar suscripción Realtime (Canal privado de chat y estado)
@@ -817,6 +867,7 @@
             .maybeSingle();
 
           if (dbPed) {
+            ultimaActualizacion = Date.now();
             pedidoActivo = { ...pedidoActivo, ...dbPed };
             if (dbPed.estado_pedido === 'cancelado') {
               alert('Este pedido fue cancelado.');
@@ -906,6 +957,7 @@
       const elDireccion = document.getElementById('checkoutClientAddress');
       if (pedidoActivo.cliente_direccion) elDireccion.innerText = pedidoActivo.cliente_direccion;
       else mostrarDireccion(elDireccion, pedidoActivo.latitud_dest, pedidoActivo.longitud_dest);
+      buscarDireccionesResumen();
       document.getElementById('checkoutOrderDetails').innerText = `#${pedidoActivo.id_pedido} (${pedidoActivo.inform_pedido || 'Pedido General'})`;
       
       // Chat Header Info
@@ -964,8 +1016,10 @@
         navigator.geolocation.getCurrentPosition(
           (pos) => {
             currentCadetCoords = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+            ultimoFixGps = Date.now();
             leerRumboGPS(pos);
             inicializarMapa(currentCadetCoords);
+            refrescarResumen();
           },
           () => {
             // Fallback si no hay GPS activado
@@ -979,8 +1033,10 @@
         geoWatchId = navigator.geolocation.watchPosition(
           (pos) => {
             currentCadetCoords = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+            ultimoFixGps = Date.now();
             leerRumboGPS(pos);
             mostrarVelocidad(pos.coords.speed);
+            refrescarResumen();
             if (cadetMarker || sinMapa) {
               anim.puckDestino = [currentCadetCoords.lng, currentCadetCoords.lat];
               despertarAnimacion();
@@ -1078,6 +1134,7 @@
 
       actualizarBotonesMapa();
       despertarAnimacion();
+      vigilarCargaDelMapa(map);
     }
 
     function actualizarMarcadoresEtapa() {
@@ -1090,6 +1147,210 @@
       document.getElementById('liveMap').classList.add('sin-mapa');
       ['btnCompass', 'btnTilt', 'btnRecenter'].forEach(id => document.getElementById(id)?.classList.add('hidden'));
       actualizarRutaYNavegacion();
+      mapaFallo = true;
+      mapaDibujado = false;
+      if (preferenciaVista === 'mapa') preferenciaVista = 'auto';
+      actualizarVista();
+    }
+
+    // -------------------------------------------------------------------------
+    // MODO "POCA SEÑAL": RESUMEN DEL VIAJE Y SONDEO DE RED
+    // -------------------------------------------------------------------------
+    // El resumen aparece solo si el mapa no terminó de dibujarse en ESPERA_MAPA_MS (es pesado), si se perdió
+    // la red o si la señal es débil antes de que el mapa termine; el botón de la lista deja elegir a mano.
+    function iniciarModoPocaSenal() {
+      if (resumen) return;
+      resumen = crearResumenViaje(document.getElementById('marcoResumen'), {
+        tema: 'oscuro',
+        boton: document.getElementById('btnResumen'),
+        alAlternar: (verResumen) => {
+          preferenciaVista = verResumen ? 'resumen' : 'mapa';
+          // Pidió el mapa y no hay (no cargó): se vuelve a intentar
+          if (!verResumen && (sinMapa || mapaFallo || !map)) reintentarMapa();
+          actualizarVista();
+        },
+        frase: (distancia, rumbo, datos) =>
+          `${datos.objetivo === 'retiro' ? 'El local' : 'El cliente'} queda a ${distancia} en línea recta, ${rumbo}`
+      });
+      ajustarMarcoResumen();
+      actualizarVista();
+
+      red = vigilarConexion({
+        url: `${SUPABASE_URL}/auth/v1/health`,
+        cabeceras: { apikey: SUPABASE_ANON_KEY },
+        alCambiar: (nueva, anterior) => {
+          senal = nueva;
+          actualizarVista();
+          const volvio = nueva !== 'sin_red' && (anterior === 'sin_red' || (anterior === 'lenta' && nueva === 'buena'));
+          if (volvio) {
+            if (anterior === 'sin_red') mostrarAvisoMapa('Volvió la conexión');
+            resincronizarViaje(nueva);
+          } else if (nueva === 'sin_red' && anterior !== 'desconocida') {
+            mostrarAvisoMapa('Sin conexión · reintentando cada 30 s');
+          }
+        }
+      });
+
+      // Cambios de estado que quedaron sin mandar (de este viaje o de uno anterior)
+      vigilarEstadosPendientes();
+      reintentarEstadosPendientes();
+    }
+
+    // Al volver la red: manda lo pendiente, relee el pedido y el chat, y reintenta el mapa y la ruta
+    async function resincronizarViaje(calidad) {
+      const quedan = await reintentarEstadosPendientes();
+      if (!quedan && hayCambioSinMandar) mostrarAvisoMapa('Listo: el cambio del viaje quedó guardado');
+      hayCambioSinMandar = quedan > 0;
+
+      const etapaAntes = stage;
+      await sincronizarDatosRealesDesdeBD();
+      try {
+        localStorage.setItem(storageKey, JSON.stringify(pedidoActivo));
+        sessionStorage.setItem(storageKey, JSON.stringify(pedidoActivo));
+      } catch { /* sin almacenamiento */ }
+      renderizarDatosPedido();
+      if (etapaAntes === 2 || pedidoActivo.estado_pedido === 'en_camino_entrega') {
+        stage = 2;
+        aplicarEtapaEntrega({ animar: false });
+      }
+      resincronizarPedidoActivo();
+
+      if (calidad === 'buena' && (sinMapa || mapaFallo || !map)) reintentarMapa();
+      else actualizarRutaYNavegacion();
+      refrescarResumen();
+    }
+
+    // Espera a que el mapa termine de dibujarse; si no llega a tiempo, pasa al resumen (y vuelve solo si termina)
+    async function vigilarCargaDelMapa(mapa) {
+      mapaDibujado = false;
+      mapaFallo = false;
+      actualizarVista();
+      const listo = await esperarMapaListo(mapa, ESPERA_MAPA_MS);
+      if (map !== mapa) return;
+      if (!listo) {
+        console.warn(`[Mapa] No terminó de cargar en ${ESPERA_MAPA_MS / 1000} s: se muestra el resumen`);
+        if (preferenciaVista === 'mapa') preferenciaVista = 'auto';
+        mapa.once('idle', () => {
+          if (map !== mapa) return;
+          mapaDibujado = true;
+          mapaFallo = false;
+          actualizarVista();
+        });
+      }
+      mapaDibujado = listo;
+      mapaFallo = !listo;
+      actualizarVista();
+    }
+
+    // Un mapa que no terminó de cargar no reintenta los mosaicos que fallaron: se arma de nuevo
+    function reintentarMapa() {
+      if (inicializandoMapa && !sinMapa && !map) return; // ya se está creando
+      if (map && mapaDibujado) return;
+      if (map) {
+        try { map.remove(); } catch { /* ya removido */ }
+      }
+      map = null;
+      mapaListo = false;
+      cadetMarker = null;
+      puckEl = null;
+      pinLocal = null;
+      pinCliente = null;
+      sinMapa = false;
+      inicializandoMapa = false;
+      document.getElementById('liveMap').classList.remove('sin-mapa');
+      ['btnCompass', 'btnTilt', 'btnRecenter'].forEach(id => document.getElementById(id)?.classList.remove('hidden'));
+      inicializandoMapa = true; // mientras baja MapLibre (si hacía falta) no se arranca otro intento
+      asegurarMapLibre().then(() => {
+        inicializandoMapa = false;
+        inicializarMapa(currentCadetCoords);
+      });
+    }
+
+    // Resumen o mapa: lo que eligió con el botón, o el resumen si el mapa no está o no hay buena señal
+    function actualizarVista() {
+      if (!resumen) return;
+      const senalMala = senal === 'lenta' || senal === 'sin_red';
+      let verResumen;
+      if (sinMapa) verResumen = true; // sin mapa no hay otra cosa que mostrar
+      else if (preferenciaVista !== 'auto') verResumen = preferenciaVista === 'resumen';
+      else verResumen = mapaFallo || senal === 'sin_red' || (!mapaDibujado && senalMala);
+      resumen.actualizar(datosResumen());
+      if (verResumen !== resumen.visible()) {
+        resumen.mostrar(verResumen);
+        document.body.classList.toggle('con-resumen', verResumen);
+        if (verResumen) ajustarMarcoResumen();
+        else if (map) requestAnimationFrame(() => map.resize());
+      }
+      document.getElementById('btnResumen')?.classList.toggle('aviso', !verResumen && senalMala);
+    }
+
+    function refrescarResumen() {
+      if (resumen?.visible()) resumen.actualizar(datosResumen());
+    }
+
+    function datosResumen() {
+      const p = pedidoActivo;
+      const punto = (lat, lng) => (Number(lat) && Number(lng) ? { lat: Number(lat), lng: Number(lng) } : null);
+      const haciaRetiro = stage === 1;
+      const local = p.inform_pedido ? p.inform_pedido.split('-')[0].trim() : 'Local';
+      const total = Number(orderTotal) || 0;
+      return {
+        senal,
+        motivo: mapaFallo || sinMapa ? 'mapa' : 'manual',
+        actualizado: ultimaActualizacion,
+        retiro: punto(p.latitud_org, p.longitud_org),
+        entrega: punto(p.latitud_dest, p.longitud_dest),
+        cadete: ultimoFixGps ? { lat: currentCadetCoords.lat, lng: currentCadetCoords.lng } : null,
+        etiquetaCadete: 'Vos',
+        objetivo: haciaRetiro ? 'retiro' : 'entrega',
+        tituloObjetivo: haciaRetiro ? `Retiro · ${local}` : `Entrega · ${p.cliente_nombre || 'Cliente'}`,
+        direccionObjetivo: haciaRetiro ? direccionesTexto.org : (p.cliente_direccion || direccionesTexto.dest),
+        navegar: true,
+        persona: {
+          rol: 'Cliente',
+          nombre: p.cliente_nombre || 'Cliente',
+          detalle: `Orden #${p.id_pedido}${total ? ` · Cobrar $${total.toLocaleString('es-AR')} en efectivo` : ''}`,
+          telefono: p.cliente_telefono
+        }
+      };
+    }
+
+    // Direcciones escritas de retiro y entrega para el resumen (Nominatim; con la red caída se reintentan al volver)
+    function buscarDireccionesResumen() {
+      const buscar = (clave, lat, lng) => {
+        if (direccionesTexto[clave]) return;
+        direccionDePunto(lat, lng).then(d => {
+          if (!d) return;
+          direccionesTexto[clave] = [d.titulo, d.zona].filter(Boolean).join(' · ');
+          refrescarResumen();
+        });
+      };
+      buscar('org', pedidoActivo.latitud_org, pedidoActivo.longitud_org);
+      if (!pedidoActivo.cliente_direccion) buscar('dest', pedidoActivo.latitud_dest, pedidoActivo.longitud_dest);
+    }
+
+    // El resumen ocupa el hueco entre el banner y la hoja, dejando lugar a los botones que flotan arriba de ella
+    let observadorMarcoResumen = null;
+    function ajustarMarcoResumen() {
+      const marco = document.getElementById('marcoResumen');
+      const vista = document.getElementById('view-route');
+      const banner = document.getElementById('navBanner');
+      const hoja = document.querySelector('#view-route > footer');
+      const aplicar = () => {
+        const caja = vista.getBoundingClientRect();
+        if (!caja.height) return; // pantalla oculta (cobro)
+        const arriba = Math.max(0, banner.getBoundingClientRect().bottom - caja.top + 10);
+        const abajo = Math.max(0, caja.bottom - hoja.getBoundingClientRect().top + 76);
+        marco.style.setProperty('--resumen-arriba', `${arriba}px`);
+        marco.style.setProperty('--resumen-abajo', `${abajo}px`);
+      };
+      aplicar();
+      if (!observadorMarcoResumen && 'ResizeObserver' in window) {
+        observadorMarcoResumen = new ResizeObserver(aplicar);
+        observadorMarcoResumen.observe(banner);
+        observadorMarcoResumen.observe(hoja);
+        observadorMarcoResumen.observe(vista);
+      }
     }
 
     // La zona útil del mapa es la que queda entre el banner y la hoja: se usa como padding fijo de la cámara
@@ -1777,32 +2038,52 @@
         // Pedido retirado -> En camino al cliente
         stage = 2;
 
-        // Actualizar estado en Supabase y Realtime
-        actualizarEstadoPedidoEnCurso('en_camino_entrega');
-
-        document.getElementById('phaseTag').innerText = 'PASO 2 DE 2 • ENTREGA';
-        document.getElementById('phaseTag').className = 'inline-block whitespace-nowrap text-[10px] font-black uppercase tracking-wider min-[360px]:tracking-widest px-2.5 py-1 rounded-md bg-brand-warning/15 text-brand-warning border border-brand-warning/30';
-        document.getElementById('destinationTitle').innerText = pedidoActivo.cliente_nombre ? `${pedidoActivo.cliente_nombre} (Cliente)` : 'Cliente Destino';
-        document.getElementById('orderIdText').innerText = `Entregar a ${pedidoActivo.cliente_nombre || 'Cliente'}`;
-        
-        document.getElementById('swipeLabelBase').innerText = 'Deslizar para confirmar entrega >>';
-        document.getElementById('swipeLabelActive').innerText = 'Deslizar para confirmar entrega >>';
-        
-        // El color de la etapa (deslizador, banner, ruta) pasa a amarillo con una transición
-        document.body.dataset.etapa = '2';
-        document.getElementById('stageBar2')?.classList.add('llena');
-        reanimar(document.getElementById('phaseTag'), 'maniobra-pop');
-        reanimar(document.getElementById('destinationTitle'), 'texto-entra');
-        actualizarMarcadoresEtapa();
-        pintarRutaSegunEtapa();
-
-        // Actualizar mapa para apuntar al cliente
-        actualizarRutaYNavegacion();
-      } 
+        // Actualizar estado en Supabase y Realtime (sin señal queda guardado y se manda al volver la red)
+        avisarRetiro();
+        aplicarEtapaEntrega({ animar: true });
+      }
       else if (stage === 2) {
         // Pasa a la pantalla completa de Cobro y Cierre
         window.switchScreen('view-checkout');
       }
+    }
+
+    async function avisarRetiro() {
+      const guardado = await actualizarEstadoPedidoEnCurso('en_camino_entrega');
+      if (guardado === undefined) {
+        encolarEstado({ id_pedido: pedidoActivo.id_pedido, id_cadete: pedidoActivo.id_cadete, estado: 'en_camino_entrega' });
+        hayCambioSinMandar = true;
+        mostrarAvisoMapa('Sin señal: el retiro se avisa apenas vuelva la conexión');
+        red?.sondear();
+      } else if (guardado) {
+        pedidoActivo.estado_pedido = 'en_camino_entrega';
+      }
+    }
+
+    // Pantalla de la etapa 2 (hacia el cliente). Sin animar al retomar un viaje que ya iba por ahí
+    function aplicarEtapaEntrega({ animar = false } = {}) {
+      document.getElementById('phaseTag').innerText = 'PASO 2 DE 2 • ENTREGA';
+      document.getElementById('phaseTag').className = 'inline-block whitespace-nowrap text-[10px] font-black uppercase tracking-wider min-[360px]:tracking-widest px-2.5 py-1 rounded-md bg-brand-warning/15 text-brand-warning border border-brand-warning/30';
+      document.getElementById('destinationTitle').innerText = pedidoActivo.cliente_nombre ? `${pedidoActivo.cliente_nombre} (Cliente)` : 'Cliente Destino';
+      document.getElementById('orderIdText').innerText = `Entregar a ${pedidoActivo.cliente_nombre || 'Cliente'}`;
+
+      document.getElementById('swipeLabelBase').innerText = 'Deslizar para confirmar entrega >>';
+      document.getElementById('swipeLabelActive').innerText = 'Deslizar para confirmar entrega >>';
+
+      // El color de la etapa (deslizador, banner, ruta) pasa a amarillo con una transición
+      document.body.dataset.etapa = '2';
+      document.getElementById('stageBar1')?.classList.add('llena');
+      document.getElementById('stageBar2')?.classList.add('llena');
+      if (animar) {
+        reanimar(document.getElementById('phaseTag'), 'maniobra-pop');
+        reanimar(document.getElementById('destinationTitle'), 'texto-entra');
+      }
+      actualizarMarcadoresEtapa();
+      pintarRutaSegunEtapa();
+
+      // Actualizar mapa para apuntar al cliente
+      actualizarRutaYNavegacion();
+      refrescarResumen();
     }
 
     // -------------------------------------------------------------------------
@@ -2019,7 +2300,8 @@
       }
 
       // 1. Actualizar a entregado con tiempo_pedido en Supabase (Postgres & Realtime)
-      await actualizarEstadoPedidoEnCurso('entregado', { tiempo_pedido: tiempoPedidoMinutos });
+      const entregaGuardada = await actualizarEstadoPedidoEnCurso('entregado', { tiempo_pedido: tiempoPedidoMinutos });
+      let respaldoGuardado = false;
 
       if (pedidoActivo && pedidoActivo.id_pedido) {
         const idCadeteDelViaje = pedidoActivo.id_cadete ?? cadeteActual?.id_cad;
@@ -2034,9 +2316,24 @@
             .eq('id_pedido', pedidoActivo.id_pedido)
             .in('estado_pedido', ['asignado', 'en_camino_entrega']);
           if (idCadeteDelViaje != null) consulta = consulta.eq('id_cadete', idCadeteDelViaje);
-          await consulta;
+          const { error } = await consulta;
+          if (error) throw error;
+          respaldoGuardado = true;
         } catch (err) {
           console.warn('[DB Error al marcar entregado y tiempo_pedido]:', err);
+        }
+
+        // Sin señal: la entrega queda guardada en el celular y se manda al volver la red (también desde el
+        // dashboard), junto con dejar al cadete 'disponible'
+        if (entregaGuardada === undefined && !respaldoGuardado) {
+          encolarEstado({
+            id_pedido: pedidoActivo.id_pedido,
+            id_cadete: idCadeteDelViaje,
+            estado: 'entregado',
+            extra: { tiempo_pedido: tiempoPedidoMinutos },
+            liberarCadete: true
+          });
+          alert('Sin señal: la entrega quedó guardada en el celular y se envía sola apenas vuelva la conexión.');
         }
       }
 

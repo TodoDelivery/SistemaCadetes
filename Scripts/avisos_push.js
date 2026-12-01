@@ -25,7 +25,7 @@ function base64UrlABytes(texto) {
   return Uint8Array.from(atob(base64), c => c.charCodeAt(0));
 }
 
-// Sin caché ni interceptar pedidos: registrarlo no cambia nada más de la app
+// El mismo worker guarda la copia de las páginas para abrir sin señal (sw.js); registrarlo de nuevo no hace nada
 function registrarServiceWorker() {
   return navigator.serviceWorker.register(new URL('../sw.js', import.meta.url).href)
     .then(() => navigator.serviceWorker.ready);

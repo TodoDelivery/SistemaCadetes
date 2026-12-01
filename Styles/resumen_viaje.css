@@ -1,0 +1,129 @@
+/* Resumen del viaje para poca señal (scripts/resumen_viaje.js). Hay una copia en cada app: cambiarlas juntas.
+   Va encima del mapa, en el mismo marco. Tema claro (clientes) y oscuro (cadetes). */
+
+.td-resumen {
+  --r-fondo: #FFFFFF;
+  --r-texto: #111827;
+  --r-suave: #6B7280;
+  --r-borde: #E5E7EB;
+  --r-caja: #F3F5F8;
+  --r-acento: #FF5A1F;
+  --r-acento-texto: #FFFFFF;
+  --r-trama: #CBD2DC;
+  --r-retiro: #FFC800;
+  --r-entrega: #00C27A;
+  --r-cadete: #FF5A1F;
+  --r-tramo: #9AA3B2;
+
+  position: absolute; inset: 0; z-index: 8;
+  display: flex; flex-direction: column; gap: 10px;
+  padding: 14px 14px 16px;
+  overflow-y: auto; overscroll-behavior: contain;
+  background: var(--r-fondo); color: var(--r-texto);
+  font-family: inherit;
+  animation: tdResumenEntra .25s ease-out;
+}
+.td-resumen[hidden] { display: none; }
+.td-resumen p { margin: 0; }
+.td-resumen--oscuro {
+  --r-fondo: #0B0E14;
+  --r-texto: #FFFFFF;
+  --r-suave: #9CA3AF;
+  --r-borde: #262C3A;
+  --r-caja: #111318;
+  --r-acento: #00E58F;
+  --r-acento-texto: #000000;
+  --r-trama: #232836;
+  --r-retiro: #00E58F;
+  --r-entrega: #FFC800;
+  --r-cadete: #3B82F6;
+  --r-tramo: #4B5563;
+}
+
+/* Señal arriba y la hora debajo: a la derecha queda lugar para el botón "Ver mapa" del marco */
+.td-resumen__cabeza { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.td-resumen--con-boton .td-resumen__cabeza { min-height: 36px; padding-right: 130px; }
+.td-resumen__senal {
+  display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0;
+  font-size: 12px; font-weight: 800; padding: 3px 10px; border-radius: 9999px;
+  background: #FEF3C7; color: #92400E;
+}
+.td-resumen__senal::before { content: ''; width: 7px; height: 7px; border-radius: 9999px; background: currentColor; }
+.td-resumen__senal[data-nivel="mal"] { background: #FEE2E2; color: #B91C1C; }
+.td-resumen__senal[data-nivel="ok"] { background: var(--r-caja); color: var(--r-suave); }
+.td-resumen--oscuro .td-resumen__senal { background: rgba(255, 200, 0, .14); color: #FFC800; }
+.td-resumen--oscuro .td-resumen__senal[data-nivel="mal"] { background: rgba(255, 59, 48, .15); color: #FF6B61; }
+.td-resumen--oscuro .td-resumen__senal[data-nivel="ok"] { background: var(--r-caja); color: var(--r-suave); }
+.td-resumen__hora { font-size: 11px; font-weight: 700; color: var(--r-suave); padding-left: 2px; }
+.td-resumen__hora:empty { display: none; }
+
+.td-resumen__esquema {
+  width: 100%; height: auto; max-height: 150px; flex-shrink: 0;
+  border-radius: 16px; background: var(--r-caja); border: 1px solid var(--r-borde);
+}
+.td-resumen__trama { fill: var(--r-trama); }
+.td-resumen__norte path { fill: var(--r-suave); }
+.td-resumen__norte text { fill: var(--r-suave); font-size: 9px; font-weight: 800; }
+.td-resumen__tramo { stroke: var(--r-tramo); stroke-width: 2.5; stroke-dasharray: 5 6; stroke-linecap: round; }
+.td-resumen__hacia { stroke: var(--r-cadete); stroke-width: 2.5; stroke-linecap: round; opacity: .75; }
+.td-resumen__pin circle { stroke: var(--r-fondo); stroke-width: 3; }
+.td-resumen__pin--retiro circle { fill: var(--r-retiro); }
+.td-resumen__pin--entrega circle { fill: var(--r-entrega); }
+.td-resumen__pin text { font-size: 13px; }
+.td-resumen__pin--apagado { opacity: .45; }
+.td-resumen__nombre-pin { font-size: 10px !important; font-weight: 800; fill: var(--r-texto); paint-order: stroke; stroke: var(--r-caja); stroke-width: 3px; }
+.td-resumen__cadete > circle:not(.td-resumen__onda) { fill: var(--r-cadete); stroke: #FFFFFF; stroke-width: 2.5; }
+.td-resumen__onda { fill: var(--r-cadete); opacity: .35; transform-box: fill-box; transform-origin: center; animation: tdResumenOnda 1.8s ease-out infinite; }
+
+.td-resumen__destino { display: flex; flex-direction: column; gap: 2px; }
+.td-resumen__etiqueta { font-size: 11px; font-weight: 800; color: var(--r-suave); text-transform: uppercase; letter-spacing: .04em; }
+.td-resumen__direccion { font-size: 15px; font-weight: 800; line-height: 1.3; overflow-wrap: anywhere; }
+.td-resumen__distancia { font-size: 13px; font-weight: 700; color: var(--r-acento); }
+.td-resumen__distancia:empty { display: none; }
+
+.td-resumen__persona { display: flex; align-items: center; gap: 10px; padding: 10px; border-radius: 16px; background: var(--r-caja); border: 1px solid var(--r-borde); }
+.td-resumen__persona[hidden] { display: none; }
+.td-resumen__avatar {
+  width: 40px; height: 40px; border-radius: 12px; flex-shrink: 0;
+  display: flex; align-items: center; justify-content: center;
+  font-weight: 900; font-size: 14px; color: var(--r-acento);
+  background: color-mix(in srgb, var(--r-acento) 15%, transparent);
+}
+.td-resumen__quien { min-width: 0; }
+.td-resumen__nombre { font-size: 15px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.td-resumen__detalle { font-size: 12px; font-weight: 600; color: var(--r-suave); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.td-resumen__detalle[hidden] { display: none; }
+
+.td-resumen__acciones { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; }
+.td-resumen__acciones[hidden] { display: none; }
+.td-resumen__accion {
+  height: 44px; border-radius: 12px; display: flex; align-items: center; justify-content: center; gap: 6px;
+  font-size: 13px; font-weight: 800; text-decoration: none; color: var(--r-texto);
+  background: var(--r-fondo); border: 1px solid var(--r-borde);
+  transition: transform .15s;
+}
+.td-resumen__accion svg { width: 18px; height: 18px; color: var(--r-acento); flex-shrink: 0; }
+.td-resumen__accion--principal { background: var(--r-acento); border-color: transparent; color: var(--r-acento-texto); }
+.td-resumen__accion--principal svg { color: currentColor; }
+.td-resumen__accion:active { transform: scale(.96); }
+
+/* Botón para alternar mapa / resumen (cuando la página no trae uno propio): arriba a la derecha del marco */
+.td-resumen-alternar {
+  position: absolute; top: 12px; right: 12px; z-index: 9;
+  height: 36px; padding: 0 12px; border-radius: 9999px;
+  display: inline-flex; align-items: center; gap: 6px;
+  font-size: 12px; font-weight: 800; white-space: nowrap;
+  background: rgba(255, 255, 255, .97); color: #111827; border: 1px solid #E5E7EB;
+  box-shadow: 0 6px 16px rgba(17, 24, 39, .16);
+  transition: transform .15s;
+}
+.td-resumen-alternar svg { width: 16px; height: 16px; flex-shrink: 0; }
+.td-resumen-alternar:active { transform: scale(.94); }
+.td-resumen-alternar--aviso { background: #FEF3C7; color: #92400E; border-color: #FCD34D; }
+.td-resumen-alternar--oscuro { background: #111318; color: #FFFFFF; border-color: #262C3A; }
+
+@keyframes tdResumenEntra { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@keyframes tdResumenOnda { 0% { transform: scale(1); opacity: .45; } 100% { transform: scale(2.6); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .td-resumen, .td-resumen__onda { animation: none; }
+}

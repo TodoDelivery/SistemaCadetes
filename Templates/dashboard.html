@@ -9,8 +9,9 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <title>Todo Delivery - Panel Cadete</title>
-  <link rel="icon" type="image/svg+xml" href="../pruebas_pedidos/images/logo.svg" />
-  <link rel="apple-touch-icon" href="../pruebas_pedidos/images/logo.svg" />
+  <link rel="icon" type="image/svg+xml" href="../images/icons/icon.svg" />
+  <link rel="apple-touch-icon" href="../images/icons/apple-touch-icon.png" />
+  <link rel="manifest" href="../manifest.webmanifest" />
 
   <!-- Fuente Google Inter / Plus Jakarta Sans -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -729,6 +730,13 @@
     } from '../Scripts/conexion_rt_pedidos_entrantes.js';
     import { permisoAvisos, activarAvisos, sincronizarAvisos, desactivarAvisos } from '../Scripts/avisos_push.js';
     import { iniciarColaCadete, detenerColaCadete } from '../Scripts/cola_cadete.js';
+    import { reintentarEstadosPendientes, vigilarEstadosPendientes } from '../Scripts/estados_pendientes.js';
+
+    // Una entrega (o un retiro) confirmada sin señal queda guardada en el celular: se manda apenas haya red
+    vigilarEstadosPendientes();
+    reintentarEstadosPendientes();
+    // El service worker guarda una copia de las pantallas para abrirlas sin señal (sw.js)
+    if ('serviceWorker' in navigator) navigator.serviceWorker.register('../sw.js').catch(() => {});
 
     let isOnline = true;
     let timerTimeout;

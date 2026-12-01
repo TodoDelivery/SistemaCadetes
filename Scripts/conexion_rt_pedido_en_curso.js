@@ -4,18 +4,15 @@
 import { supabase } from './conexion_supabase.js';
 import { crearHistorialChat } from './chat_pedido.js';
 import { iniciarLatidoCadete, detenerLatidoCadete, actualizarUbicacionLatido } from './latido_cadete.js';
+import { ESTADOS_PREVIOS } from './estados_pendientes.js';
 
 let channelPedidoActivo = null;
 let historialChat = null; // chat del pedido: en vivo + guardado en Pedidos.Chat_pedido
 let geoWatchId = null;
 let pedidoActual = null;
 
-// Desde qué estados se puede avanzar a cada uno. Una pestaña vieja del mismo viaje no puede volver atrás
-// un pedido ya entregado (ni pisar uno 'rendido'): su UPDATE no encuentra la fila.
-const ESTADOS_PREVIOS = {
-  en_camino_entrega: ['asignado'],
-  entregado: ['asignado', 'en_camino_entrega']
-};
+// Desde qué estados se puede avanzar a cada uno (ESTADOS_PREVIOS, en estados_pendientes.js). Una pestaña vieja
+// del mismo viaje no puede volver atrás un pedido ya entregado (ni pisar uno 'rendido'): su UPDATE no encuentra la fila.
 
 /**
  * Inicia la suscripción al canal privado del pedido en curso.
@@ -233,6 +230,8 @@ export function mensajeChatGuardado(idMensaje) {
  * 
  * @param {string} nuevoEstado - Ej: 'en_camino_retiro', 'en_camino_entrega', 'entregado'
  * @param {Object} [datosExtra] - Datos opcionales a persistir o transmitir
+ * @returns {Promise<Object|null|undefined>} la fila guardada; null si el pedido ya había avanzado;
+ *   undefined si no se pudo guardar (sin señal o error de la BD)
  */
 export async function actualizarEstadoPedidoEnCurso(nuevoEstado, datosExtra = {}) {
   if (!pedidoActual) return;
@@ -256,8 +255,11 @@ export async function actualizarEstadoPedidoEnCurso(nuevoEstado, datosExtra = {}
     const { data, error } = await consulta.select().maybeSingle();
 
     if (error) {
-      console.warn('[RT Estado] Advertencia al actualizar en DB:', error.message);
-    } else if (!data) {
+      // Sin guardar en la BD no se avisa al cliente: quien llama lo guarda para reintentar (estados_pendientes.js)
+      console.warn('[RT Estado] No se pudo actualizar en DB:', error.message);
+      return undefined;
+    }
+    if (!data) {
       // El pedido ya avanzó (ej: se entregó desde otra pestaña): no se lo vuelve atrás ni se avisa al cliente
       console.warn(`[RT Estado] Pedido #${idPedido}: no se pasa a '${nuevoEstado}', ya no está en ${(ESTADOS_PREVIOS[nuevoEstado] || []).join('/')}.`);
       return null;
@@ -285,6 +287,13 @@ export async function actualizarEstadoPedidoEnCurso(nuevoEstado, datosExtra = {}
   } catch (err) {
     console.error('[RT Estado] Error al actualizar estado del pedido:', err);
   }
+}
+
+/**
+ * Al volver la red: trae los mensajes guardados mientras no había canal y manda los que quedaron sin salir
+ */
+export function resincronizarPedidoActivo() {
+  return historialChat?.sincronizar();
 }
 
 /**

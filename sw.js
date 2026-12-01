@@ -1,13 +1,48 @@
-// Service worker de la app de cadetes. Solo recibe las notificaciones push: no guarda nada en caché
-// ni intercepta pedidos, así que la app funciona igual que sin él. Vive en la raíz para cubrir todo el sitio.
+// Service worker de la app de cadetes: recibe las notificaciones push y guarda una copia de las páginas y
+// scripts propios para que la pantalla del viaje abra aunque no haya señal. Vive en la raíz para cubrir todo el sitio.
+// Red primero (como en la app de clientes): los .js no llevan hash en el nombre y una copia vieja podría no
+// coincidir con el HTML nuevo, así que la copia guardada solo se usa cuando no hay conexión.
+const CACHE = 'td-cadetes-v1';
+
 self.addEventListener('install', () => self.skipWaiting());
-self.addEventListener('activate', (event) => event.waitUntil(self.clients.claim()));
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    caches.keys()
+      .then(nombres => Promise.all(nombres.filter(n => n !== CACHE).map(n => caches.delete(n))))
+      .then(() => self.clients.claim())
+  );
+});
+
+self.addEventListener('fetch', (event) => {
+  const { request } = event;
+  // Supabase, mapas, CDN y todo lo que no sea de este sitio pasa directo, sin tocarlo
+  if (request.method !== 'GET' || new URL(request.url).origin !== self.location.origin) return;
+
+  event.respondWith(
+    fetch(request)
+      .then(respuesta => {
+        if (respuesta.ok) {
+          const copia = respuesta.clone();
+          caches.open(CACHE).then(cache => cache.put(request, copia));
+        }
+        return respuesta;
+      })
+      .catch(async () => {
+        // Las páginas se buscan sin los parámetros (?id_cad=...): sirve la última copia de esa pantalla
+        const guardada = await caches.match(request, { ignoreSearch: request.mode === 'navigate' });
+        return guardada || Response.error();
+      })
+  );
+});
 
 // ---- Notificaciones push ---------------------------------------------------
-// Las manda la Edge Function enviar-push (ver supabase/functions). Con { titulo, texto, url, tag, ocultarSiAbierta }.
-// Si la pantalla del aviso ya está visible, no se muestra nada: la app ya lo está mostrando.
+// Las manda la Edge Function enviar-push (ver supabase/functions). Con { titulo, texto, url, tag, ocultarSiAbierta, mostrarSiempre }.
+// Si la pantalla del aviso ya está visible, no se muestra nada: la app ya lo está mostrando (salvo mostrarSiempre).
 // La app de clientes tiene una copia de esta parte (su sw.js): cambiarlas juntas.
 const ICONO_AVISO = 'images/icons/icon-192.png';
+// Ícono chico de la barra de estado y del encabezado del aviso en Android: silueta blanca sobre transparente.
+// Sin él, Chrome pone su propio ícono.
+const BADGE_AVISO = 'images/icons/badge-96.png';
 
 function mismaPantalla(urlVentana, destino) {
   return new URL(urlVentana).pathname === destino.pathname;
@@ -32,7 +67,7 @@ self.addEventListener('push', (event) => {
     const destino = new URL(aviso.url || '/', self.location.origin);
     const ventanas = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
     const visibles = ventanas.filter(v => v.visibilityState === 'visible');
-    const yaEnPantalla = aviso.ocultarSiAbierta
+    const yaEnPantalla = aviso.mostrarSiempre ? false : aviso.ocultarSiAbierta
       ? visibles.length > 0
       : visibles.some(v => mismaPantalla(v.url, destino));
     if (yaEnPantalla) return;
@@ -42,6 +77,7 @@ self.addEventListener('push', (event) => {
       tag: aviso.tag || undefined,
       renotify: Boolean(aviso.tag), // con la misma etiqueta reemplaza al anterior, pero vuelve a sonar
       icon: new URL(ICONO_AVISO, self.registration.scope).href,
+      badge: new URL(BADGE_AVISO, self.registration.scope).href,
       data: { url: destino.href }
     });
   })());
