@@ -196,6 +196,13 @@ const ICONO_LLAMAR = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
 const ICONO_SMS = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg>';
 const ICONO_NAVEGAR = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="3 11 22 2 13 21 11 13 3 11"></polygon></svg>';
 
+// Como mucho `maximo` puntos, conservando el primero y el último (el SVG no necesita la ruta completa)
+function submuestrear(lista, maximo) {
+  if (lista.length <= maximo) return lista;
+  const paso = (lista.length - 1) / (maximo - 1);
+  return Array.from({ length: maximo }, (_, i) => lista[Math.round(i * paso)]);
+}
+
 const inicialesDe = (nombre) => String(nombre || '').trim().split(/\s+/).map(p => p[0] || '').join('').slice(0, 2).toUpperCase();
 const soloTelefono = (t) => String(t || '').replace(/[^\d+]/g, '');
 
@@ -285,6 +292,10 @@ export function crearResumenViaje(marco, { tema = 'claro', boton = null, alAlter
       puntoValido(datos.entrega) && { ...datos.entrega, tipo: 'entrega' },
       puntoValido(datos.cadete) && { ...datos.cadete, tipo: 'cadete' }
     ].filter(Boolean).map(p => ({ ...p, lat: Number(p.lat), lng: Number(p.lng) }));
+    // Ruta por calles que falta ([[lat, lng], ...]), si la hay: se dibuja en vez de la línea recta
+    const ruta = submuestrear((Array.isArray(datos.ruta) ? datos.ruta : [])
+      .filter(c => Number.isFinite(c?.[0]) && Number.isFinite(c?.[1]) && c[0] && c[1]), 120)
+      .map(([lat, lng]) => ({ lat, lng }));
 
     if (!puntos.length) {
       svg.innerHTML = '';
@@ -293,7 +304,8 @@ export function crearResumenViaje(marco, { tema = 'claro', boton = null, alAlter
     }
     const lat0 = puntos.reduce((s, p) => s + p.lat, 0) / puntos.length;
     const k = Math.cos(aRad(lat0));
-    const xs = puntos.map(p => p.lng * k), ys = puntos.map(p => -p.lat);
+    const todos = [...puntos, ...ruta]; // la ruta real puede salirse de la caja de los pines
+    const xs = todos.map(p => p.lng * k), ys = todos.map(p => -p.lat);
     const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys);
     const escala = Math.min((ancho - 2 * margenX) / ((maxX - minX) || 1e-9), (alto - 2 * margenY) / ((maxY - minY) || 1e-9));
     const offX = (ancho - (maxX - minX) * escala) / 2, offY = (alto - (maxY - minY) * escala) / 2;
@@ -309,7 +321,9 @@ export function crearResumenViaje(marco, { tema = 'claro', boton = null, alAlter
     if (pos.retiro && pos.entrega) {
       partes.push(`<line class="td-resumen__tramo" x1="${pos.retiro[0]}" y1="${pos.retiro[1]}" x2="${pos.entrega[0]}" y2="${pos.entrega[1]}"></line>`);
     }
-    if (pos.cadete && objetivo) {
+    if (ruta.length > 1) {
+      partes.push(`<polyline class="td-resumen__ruta" points="${ruta.map(p => xy(p).join(',')).join(' ')}"></polyline>`);
+    } else if (pos.cadete && objetivo) {
       partes.push(`<line class="td-resumen__hacia" x1="${pos.cadete[0]}" y1="${pos.cadete[1]}" x2="${objetivo[0]}" y2="${objetivo[1]}"></line>`);
     }
     const pin = (tipo, emoji, etiqueta) => {

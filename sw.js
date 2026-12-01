@@ -3,20 +3,63 @@
 // Red primero (como en la app de clientes): los .js no llevan hash en el nombre y una copia vieja podría no
 // coincidir con el HTML nuevo, así que la copia guardada solo se usa cuando no hay conexión.
 const CACHE = 'td-cadetes-v1';
+// Copia del mapa para usarlo sin señal: mosaicos, letras, íconos, el estilo y la librería MapLibre.
+// Se llena con lo que el cadete ve y con los mosaicos del recorrido que baja la pantalla del viaje.
+const CACHE_MAPA = 'td-cadetes-mapa-v1';
+const MAX_MAPA = 1500; // entradas; al pasarse se borran las más viejas
+let guardadosDesdeRecorte = 0;
 
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys()
-      .then(nombres => Promise.all(nombres.filter(n => n !== CACHE).map(n => caches.delete(n))))
+      .then(nombres => Promise.all(nombres.filter(n => n !== CACHE && n !== CACHE_MAPA).map(n => caches.delete(n))))
       .then(() => self.clients.claim())
   );
 });
 
+function esRecursoDeMapa(url) {
+  return url.hostname === 'tiles.openfreemap.org'
+    || url.hostname === 'tile.openstreetmap.org'
+    || (url.hostname === 'unpkg.com' && url.pathname.startsWith('/maplibre-gl@'));
+}
+
+// El estilo y el índice de mosaicos (rutas sin extensión) cambian: red primero. Los mosaicos, letras, íconos y
+// la librería tienen la versión en la ruta: se usa la copia guardada y solo se baja lo que falta.
+function respuestaDeMapa(request, url) {
+  const cambiante = url.hostname === 'tiles.openfreemap.org' && !/\.[a-z0-9]+$/i.test(url.pathname);
+  const guardar = (respuesta) => {
+    // 'opaque': el <script> y el <link> de MapLibre se piden sin CORS; igual se pueden guardar y servir
+    if (respuesta.ok || respuesta.type === 'opaque') {
+      const copia = respuesta.clone();
+      caches.open(CACHE_MAPA).then(cache => cache.put(request, copia)).then(recortarMapa);
+    }
+    return respuesta;
+  };
+  if (cambiante) {
+    return fetch(request).then(guardar).catch(async () => (await caches.match(request, { cacheName: CACHE_MAPA })) || Response.error());
+  }
+  return caches.match(request, { cacheName: CACHE_MAPA }).then(guardada => guardada || fetch(request).then(guardar));
+}
+
+async function recortarMapa() {
+  if (++guardadosDesdeRecorte < 50) return;
+  guardadosDesdeRecorte = 0;
+  const cache = await caches.open(CACHE_MAPA);
+  const claves = await cache.keys(); // en el orden en que se guardaron
+  await Promise.all(claves.slice(0, Math.max(0, claves.length - MAX_MAPA)).map(c => cache.delete(c)));
+}
+
 self.addEventListener('fetch', (event) => {
   const { request } = event;
-  // Supabase, mapas, CDN y todo lo que no sea de este sitio pasa directo, sin tocarlo
-  if (request.method !== 'GET' || new URL(request.url).origin !== self.location.origin) return;
+  if (request.method !== 'GET') return;
+  const url = new URL(request.url);
+  if (esRecursoDeMapa(url)) {
+    event.respondWith(respuestaDeMapa(request, url));
+    return;
+  }
+  // Supabase, OSRM, otros CDN y todo lo que no sea de este sitio pasa directo, sin tocarlo
+  if (url.origin !== self.location.origin) return;
 
   event.respondWith(
     fetch(request)

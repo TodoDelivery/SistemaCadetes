@@ -65,6 +65,7 @@
 .td-resumen__norte path { fill: var(--r-suave); }
 .td-resumen__norte text { fill: var(--r-suave); font-size: 9px; font-weight: 800; }
 .td-resumen__tramo { stroke: var(--r-tramo); stroke-width: 2.5; stroke-dasharray: 5 6; stroke-linecap: round; }
+.td-resumen__ruta { fill: none; stroke: var(--r-cadete); stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
 .td-resumen__hacia { stroke: var(--r-cadete); stroke-width: 2.5; stroke-linecap: round; opacity: .75; }
 .td-resumen__pin circle { stroke: var(--r-fondo); stroke-width: 3; }
 .td-resumen__pin--retiro circle { fill: var(--r-retiro); }

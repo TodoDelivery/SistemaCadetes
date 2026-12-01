@@ -164,6 +164,40 @@
       border: 2px solid #00E58F; animation: tdPulso 1.6s ease-out infinite;
     }
     /* Progreso de las 2 etapas */
+    /* ---------- Panel inferior plegable ---------- */
+    /* El alto se anima con grid-template-rows (1fr ↔ 0fr); el espacio entre bloques va como padding adentro */
+    .sheet-card > .hoja-plegable, .sheet-card > .hoja-plegable + * { margin-top: 0 !important; }
+    .hoja-plegable {
+      display: grid; grid-template-rows: 1fr; opacity: 1;
+      transition: grid-template-rows .38s cubic-bezier(.16, 1, .3, 1), opacity .25s ease;
+    }
+    .hoja-plegable.cerrada { grid-template-rows: 0fr; opacity: 0; pointer-events: none; }
+    .hoja-plegable__interior { min-height: 0; overflow: hidden; }
+    /* El espacio con el deslizador va como margen del último hijo: el padding no deja llegar el alto a 0 */
+    #hojaDetalle .hoja-plegable__interior { display: flex; flex-direction: column; gap: 16px; }
+    #hojaDetalle .hoja-plegable__interior > :last-child { margin-bottom: 16px; }
+    #hojaResumida .hoja-asa { margin-bottom: 12px; }
+    .hoja-plegar {
+      display: flex; align-items: center; gap: 6px; flex-shrink: 0;
+      margin: -8px 0; padding: 8px 4px; border-radius: 12px;
+      color: #9CA3AF; transition: background-color .2s, transform .15s;
+    }
+    .hoja-plegar:active { transform: scale(.94); background: rgba(255, 255, 255, .06); }
+    .hoja-plegar__barras { display: flex; align-items: center; gap: 6px; width: 80px; }
+    .hoja-plegar__barras > .etapa-barra { flex: 1; display: block; }
+    .hoja-plegar__flecha { width: 16px; height: 16px; }
+    .hoja-asa {
+      width: 100%; height: 36px; border-radius: 14px;
+      display: flex; align-items: center; justify-content: center; gap: 8px;
+      background: #1C2029; border: 1px solid rgba(255, 255, 255, .06);
+      font-size: 12px; font-weight: 800; color: #E5E7EB;
+      transition: transform .15s, border-color .2s;
+    }
+    .hoja-asa:active { transform: scale(.97); }
+    .hoja-asa svg { width: 16px; height: 16px; color: var(--etapa); }
+    .hoja-asa__punto { width: 8px; height: 8px; border-radius: 9999px; background: var(--etapa); transition: background-color .4s; }
+    @media (prefers-reduced-motion: reduce) { .hoja-plegable { transition: none; } }
+
     .etapa-barra { height: 4px; border-radius: 9999px; background: #262C3A; overflow: hidden; }
     .etapa-barra > i { display: block; height: 100%; width: 100%; background: var(--etapa); transform-origin: left; transform: scaleX(0); transition: transform .6s cubic-bezier(.16, 1, .3, 1), background-color .4s; }
     .etapa-barra.llena > i { transform: scaleX(1); }
@@ -399,16 +433,25 @@
           </button>
         </div>
 
+        <!-- Detalle del viaje: se pliega con el botón de las barras de etapa (queda solo el deslizador) -->
+        <div id="hojaDetalle" class="hoja-plegable">
+        <div class="hoja-plegable__interior">
         <!-- Etapa y destino -->
         <div class="space-y-2.5">
           <div class="flex items-center justify-between gap-3">
             <span id="phaseTag" class="inline-block whitespace-nowrap text-[10px] font-black uppercase tracking-wider min-[360px]:tracking-widest px-2.5 py-1 rounded-md bg-brand-accent/15 text-brand-accent border border-brand-accent/30">
               PASO 1 DE 2 &bull; RETIRO
             </span>
-            <div class="flex items-center gap-1.5 w-20 shrink-0" aria-hidden="true">
-              <div id="stageBar1" class="etapa-barra flex-1"><i></i></div>
-              <div id="stageBar2" class="etapa-barra flex-1"><i></i></div>
-            </div>
+            <button type="button" id="btnPlegarHoja" class="hoja-plegar" aria-controls="hojaDetalle" aria-expanded="true"
+              title="Achicar el panel" aria-label="Achicar el panel y dejar solo el deslizador">
+              <span class="hoja-plegar__barras" aria-hidden="true">
+                <span id="stageBar1" class="etapa-barra"><i></i></span>
+                <span id="stageBar2" class="etapa-barra"><i></i></span>
+              </span>
+              <svg class="hoja-plegar__flecha" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="m6 9 6 6 6-6"></path>
+              </svg>
+            </button>
           </div>
           <div class="min-w-0">
             <h2 id="destinationTitle" class="text-xl font-black text-white tracking-tight leading-tight break-words">Empanadas Don Luis</h2>
@@ -452,6 +495,22 @@
             <span class="text-xs font-bold text-brand-textMuted uppercase tracking-wide whitespace-nowrap">A cobrar</span>
           </div>
           <span id="cashBannerAmount" class="text-sm font-black text-brand-warning tracking-tight whitespace-nowrap">$8.500 EFECTIVO</span>
+        </div>
+        </div>
+        </div>
+
+        <!-- Con el panel plegado: botón para volver a abrirlo -->
+        <div id="hojaResumida" class="hoja-plegable cerrada" inert>
+          <div class="hoja-plegable__interior">
+            <button type="button" id="btnExpandirHoja" class="hoja-asa" aria-controls="hojaDetalle" aria-expanded="false"
+              title="Ver el detalle del viaje" aria-label="Abrir el panel con el detalle del viaje">
+              <i class="hoja-asa__punto" aria-hidden="true"></i>
+              <span id="hojaAsaTexto">Detalle del viaje</span>
+              <svg fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="m6 15 6-6 6 6"></path>
+              </svg>
+            </button>
+          </div>
         </div>
 
         <!-- Botón Deslizante con Rastro -->
@@ -958,6 +1017,7 @@
       if (pedidoActivo.cliente_direccion) elDireccion.innerText = pedidoActivo.cliente_direccion;
       else mostrarDireccion(elDireccion, pedidoActivo.latitud_dest, pedidoActivo.longitud_dest);
       buscarDireccionesResumen();
+      actualizarTextoAsa();
       document.getElementById('checkoutOrderDetails').innerText = `#${pedidoActivo.id_pedido} (${pedidoActivo.inform_pedido || 'Pedido General'})`;
       
       // Chat Header Info
@@ -1186,7 +1246,7 @@
             if (anterior === 'sin_red') mostrarAvisoMapa('Volvió la conexión');
             resincronizarViaje(nueva);
           } else if (nueva === 'sin_red' && anterior !== 'desconocida') {
-            mostrarAvisoMapa('Sin conexión · reintentando cada 30 s');
+            mostrarAvisoMapa('Sin señal · seguís con el mapa y la ruta guardados');
           }
         }
       });
@@ -1273,7 +1333,8 @@
       let verResumen;
       if (sinMapa) verResumen = true; // sin mapa no hay otra cosa que mostrar
       else if (preferenciaVista !== 'auto') verResumen = preferenciaVista === 'resumen';
-      else verResumen = mapaFallo || senal === 'sin_red' || (!mapaDibujado && senalMala);
+      // Un mapa ya dibujado sigue sin señal: usa la copia de mosaicos del service worker y la ruta guardada
+      else verResumen = mapaFallo || (!mapaDibujado && senalMala);
       resumen.actualizar(datosResumen());
       if (verResumen !== resumen.visible()) {
         resumen.mostrar(verResumen);
@@ -1301,6 +1362,8 @@
         retiro: punto(p.latitud_org, p.longitud_org),
         entrega: punto(p.latitud_dest, p.longitud_dest),
         cadete: ultimoFixGps ? { lat: currentCadetCoords.lat, lng: currentCadetCoords.lng } : null,
+        // Lo que falta de la ruta por calles (la real o la guardada); en línea recta no aporta nada
+        ruta: ultimaRuta?.steps?.length || ultimaRuta?.local ? ultimaRuta.coordinates : null,
         etiquetaCadete: 'Vos',
         objetivo: haciaRetiro ? 'retiro' : 'entrega',
         tituloObjetivo: haciaRetiro ? `Retiro · ${local}` : `Entrega · ${p.cliente_nombre || 'Cliente'}`,
@@ -1707,26 +1770,40 @@
     // Consulta la ruta de navegación vehicular real por calles a través del motor OSRM
     async function obtenerRutaVehicularOSRM(origen, destino) {
       const url = `https://router.project-osrm.org/route/v1/driving/${origen.lng},${origen.lat};${destino.lng},${destino.lat}?overview=full&geometries=geojson&steps=true`;
-      
-      try {
-        const res = await fetch(url);
-        if (res.ok) {
-          const data = await res.json();
-          if (data && data.routes && data.routes.length > 0) {
-            const route = data.routes[0];
-            return {
-              coordinates: route.geometry.coordinates.map(coord => [coord[1], coord[0]]), // [lat, lng]
-              distance: route.distance, // en metros
-              duration: route.duration, // en segundos
-              steps: route.legs[0]?.steps || []
-            };
+
+      // Sin red ni se intenta: se navega con la ruta guardada
+      if (senal !== 'sin_red') {
+        const ctrl = new AbortController();
+        const corte = setTimeout(() => ctrl.abort(), 8000);
+        try {
+          const res = await fetch(url, { signal: ctrl.signal });
+          if (res.ok) {
+            const data = await res.json();
+            if (data && data.routes && data.routes.length > 0) {
+              const route = data.routes[0];
+              const ruta = {
+                coordinates: route.geometry.coordinates.map(coord => [coord[1], coord[0]]), // [lat, lng]
+                distance: route.distance, // en metros
+                duration: route.duration, // en segundos
+                steps: route.legs[0]?.steps || []
+              };
+              guardarRuta(destino, ruta);
+              guardarMosaicosDelRecorrido(ruta, destino);
+              return ruta;
+            }
           }
+        } catch (err) {
+          console.warn('[Routing OSRM] Error en API vehicular:', err);
+        } finally {
+          clearTimeout(corte);
         }
-      } catch (err) {
-        console.warn('[Routing OSRM] Error en API vehicular, usando estimación directa:', err);
       }
 
-      // Fallback si la API no está disponible
+      // Sin servicio: se sigue la última ruta real hacia este mismo destino, con el GPS del celular
+      const guardada = leerRutaGuardada(destino);
+      if (guardada) return rutaLocal(guardada, origen);
+
+      // Fallback si la API no está disponible y no hay ruta guardada: línea recta
       const dist = calcularDistanciaM(origen.lat, origen.lng, destino.lat, destino.lng);
       return {
         coordinates: [[origen.lat, origen.lng], [destino.lat, destino.lng]],
@@ -1734,6 +1811,125 @@
         duration: Math.round(dist / 6),
         steps: []
       };
+    }
+
+    // ---------------- Navegación sin señal (ruta guardada) ----------------
+    // La última ruta real de OSRM hacia el objetivo queda guardada en el celular. Sin red, la posición del GPS
+    // se proyecta sobre esa ruta: lo que falta, la próxima maniobra y cuánto falta para ella salen de acá.
+    const CLAVE_RUTA = 'td_ruta_viaje';
+    const mismoPunto = (a, b) => Boolean(a && b) && Math.abs(a.lat - b.lat) < 1e-5 && Math.abs(a.lng - b.lng) < 1e-5;
+
+    function guardarRuta(destino, ruta) {
+      try {
+        localStorage.setItem(CLAVE_RUTA, JSON.stringify({ id_pedido: pedidoActivo.id_pedido, destino, ruta, t: Date.now() }));
+      } catch { /* sin almacenamiento: sin navegación sin señal */ }
+    }
+
+    function leerRutaGuardada(destino) {
+      try {
+        const g = JSON.parse(localStorage.getItem(CLAVE_RUTA));
+        if (!g || Number(g.id_pedido) !== Number(pedidoActivo.id_pedido) || !mismoPunto(g.destino, destino)) return null;
+        return g.ruta?.coordinates?.length > 1 ? g.ruta : null;
+      } catch {
+        return null;
+      }
+    }
+
+    // Punto más cercano de la ruta [[lat, lng], ...]: tramo i (coords[i-1] → coords[i]), fracción t y distancia d
+    function proyectarEnRuta(lat, lng, coords) {
+      const kx = 111320 * Math.cos((lat * Math.PI) / 180);
+      const ky = 110540;
+      let mejor = { d: Infinity, i: 1, t: 0 };
+      for (let i = 1; i < coords.length; i++) {
+        const ax = (coords[i - 1][1] - lng) * kx, ay = (coords[i - 1][0] - lat) * ky;
+        const bx = (coords[i][1] - lng) * kx, by = (coords[i][0] - lat) * ky;
+        const dx = bx - ax, dy = by - ay;
+        const largo2 = dx * dx + dy * dy;
+        const t = largo2 ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / largo2)) : 0;
+        const d = Math.hypot(ax + t * dx, ay + t * dy);
+        if (d < mejor.d) mejor = { d, i, t };
+      }
+      return mejor;
+    }
+
+    // Arma la misma forma que devuelve OSRM (coordinates, distance, duration, steps) para lo que falta desde
+    // `origen`. El primer paso es sintético: lleva la distancia hasta la próxima maniobra, como espera el banner.
+    function rutaLocal(guardada, origen) {
+      const coords = guardada.coordinates;
+      const acumulado = [0];
+      for (let k = 1; k < coords.length; k++) {
+        acumulado.push(acumulado[k - 1] + calcularDistanciaM(coords[k - 1][0], coords[k - 1][1], coords[k][0], coords[k][1]));
+      }
+      const total = acumulado.at(-1) || 1;
+      const recorridoHasta = (lat, lng) => {
+        const p = proyectarEnRuta(lat, lng, coords);
+        return { ...p, recorrido: acumulado[p.i - 1] + p.t * (acumulado[p.i] - acumulado[p.i - 1]) };
+      };
+
+      const aca = recorridoHasta(origen.lat, origen.lng);
+      const fueraDeRuta = aca.d > 60;
+      const [a, b] = [coords[aca.i - 1], coords[aca.i]];
+      const puntoEnRuta = [a[0] + (b[0] - a[0]) * aca.t, a[1] + (b[1] - a[1]) * aca.t];
+      const falta = Math.max(0, total - aca.recorrido) + (fueraDeRuta ? aca.d : 0);
+
+      const adelante = (guardada.steps || [])
+        .map(paso => {
+          const lugar = paso.maneuver?.location; // [lng, lat]
+          return { paso, recorrido: lugar ? recorridoHasta(lugar[1], lugar[0]).recorrido : 0 };
+        })
+        .filter(m => m.recorrido > aca.recorrido + 10 && m.paso.maneuver?.type !== 'depart');
+      const steps = adelante.length
+        ? [{ distance: adelante[0].recorrido - aca.recorrido, maneuver: { type: 'depart' }, name: '' }, ...adelante.map(m => m.paso)]
+        : [];
+
+      return {
+        coordinates: [...(fueraDeRuta ? [[origen.lat, origen.lng]] : []), puntoEnRuta, ...coords.slice(aca.i)],
+        distance: falta,
+        duration: guardada.distance ? (guardada.duration * falta) / guardada.distance : falta / 6,
+        steps,
+        local: true,
+        fueraDeRuta
+      };
+    }
+
+    // Baja los mosaicos del mapa que cubren el recorrido (con un margen) para que el service worker los guarde
+    // y el mapa se pueda dibujar sin señal. Una vez por destino, de a uno y sin apuro.
+    let mosaicosGuardadosPara = '';
+    function guardarMosaicosDelRecorrido(ruta, destino) {
+      const clave = `${destino.lat},${destino.lng}`;
+      if (!map || !mapaListo || mosaicosGuardadosPara === clave || !navigator.serviceWorker?.controller) return;
+      mosaicosGuardadosPara = clave;
+
+      const lats = ruta.coordinates.map(c => c[0]), lngs = ruta.coordinates.map(c => c[1]);
+      const margen = 0.004; // unos 400 m
+      const norte = Math.max(...lats) + margen, sur = Math.min(...lats) - margen;
+      const este = Math.max(...lngs) + margen, oeste = Math.min(...lngs) - margen;
+      const mosaico = (lng, lat, z) => {
+        const n = 2 ** z;
+        const r = (lat * Math.PI) / 180;
+        return [Math.floor(((lng + 180) / 360) * n), Math.floor(((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2) * n)];
+      };
+
+      const urls = [];
+      for (const [id, fuente] of Object.entries(map.getStyle()?.sources || {})) {
+        const origenMosaicos = map.getSource(id);
+        const plantilla = origenMosaicos?.tiles?.[0];
+        if (!plantilla || !['vector', 'raster'].includes(fuente.type)) continue;
+        const zMax = Math.min(origenMosaicos.maxzoom ?? 14, 16);
+        for (let z = Math.max(origenMosaicos.minzoom ?? 0, zMax - 4); z <= zMax; z++) {
+          const [x1, y1] = mosaico(oeste, norte, z), [x2, y2] = mosaico(este, sur, z);
+          for (let x = x1; x <= x2; x++) {
+            for (let y = y1; y <= y2; y++) urls.push(plantilla.replace('{z}', z).replace('{x}', x).replace('{y}', y));
+          }
+        }
+      }
+      (async () => {
+        for (const url of urls.slice(0, 200)) {
+          if (senal === 'sin_red') return;
+          try { await fetch(url); } catch { /* el que falte se baja al verlo */ }
+        }
+        console.log(`[Mapa] ${Math.min(urls.length, 200)} mosaicos del recorrido guardados para usar sin señal`);
+      })();
     }
 
     // Traduce las instrucciones de giro y maniobras a texto en español y tipo de icono
@@ -1854,6 +2050,8 @@
       const pasado = ahora - calculoRuta.t;
       // Si una consulta quedó colgada más de 15 s, no bloquea las siguientes
       if (calculoRuta.enCurso && pasado < 15000) return;
+      // Con la ruta guardada (sin señal) el cálculo es local y barato: se actualiza seguido
+      if (ultimaRuta?.local && pasado >= 2000) return actualizarRutaYNavegacion();
       if (!ultimaRuta || calculoRuta.lat == null) return actualizarRutaYNavegacion();
       if (pasado < RUTA_MIN_MS) return;
 
@@ -1908,6 +2106,7 @@
       const primeraRuta = !ultimaRuta;
       ultimaRuta = ruta;
       dibujarRuta(ruta);
+      refrescarResumen();
 
       // 3. Distancia, tiempo y hora de llegada
       const distM = Math.round(ruta.distance);
@@ -1915,7 +2114,7 @@
       const llegada = new Date(Date.now() + ruta.duration * 1000).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' });
       ponerTexto('navDistance', distM < 1000 ? `${distM} m` : `${(distM / 1000).toFixed(1)} km`);
       ponerTexto('navEstTime', `${mins} min`);
-      ponerTexto('navArrival', `· llega ${llegada}`);
+      ponerTexto('navArrival', ruta.local ? (ruta.fueraDeRuta ? '· volvé a la ruta' : '· sin señal') : `· llega ${llegada}`);
 
       // 4. Próxima maniobra, cuánto falta para ella y la que viene después
       const pasos = ruta.steps || [];
@@ -1956,6 +2155,42 @@
     // -------------------------------------------------------------------------
     // 3. CONTROL DE DESLIZAMIENTO & ETAPAS
     // -------------------------------------------------------------------------
+    // Panel inferior plegable: el botón de las barras de etapa lo achica y deja solo el deslizador (más mapa a
+    // la vista); el botón de arriba del deslizador lo vuelve a abrir. Se recuerda para los próximos viajes.
+    const PREF_HOJA = 'td_hoja_plegada';
+    function plegarHoja(plegada, { animar = true } = {}) {
+      const detalle = document.getElementById('hojaDetalle');
+      const resumida = document.getElementById('hojaResumida');
+      const btnPlegar = document.getElementById('btnPlegarHoja');
+      const btnExpandir = document.getElementById('btnExpandirHoja');
+      const teniaFoco = detalle.contains(document.activeElement) || resumida.contains(document.activeElement);
+
+      if (!animar) [detalle, resumida].forEach(el => { el.style.transition = 'none'; });
+      detalle.classList.toggle('cerrada', plegada);
+      resumida.classList.toggle('cerrada', !plegada);
+      detalle.inert = plegada;
+      resumida.inert = !plegada;
+      btnPlegar.setAttribute('aria-expanded', String(!plegada));
+      btnExpandir.setAttribute('aria-expanded', String(!plegada));
+      actualizarTextoAsa();
+      if (!animar) requestAnimationFrame(() => [detalle, resumida].forEach(el => { el.style.transition = ''; }));
+      if (teniaFoco) (plegada ? btnExpandir : btnPlegar).focus({ preventScroll: true });
+
+      try { localStorage.setItem(PREF_HOJA, plegada ? '1' : '0'); } catch { /* sin almacenamiento */ }
+    }
+    // Con el panel plegado, a qué va el viaje: el local o el cliente
+    function actualizarTextoAsa() {
+      const local = pedidoActivo.inform_pedido ? pedidoActivo.inform_pedido.split('-')[0].trim() : 'Local';
+      document.getElementById('hojaAsaTexto').textContent = stage === 1
+        ? `Retiro · ${local}`
+        : `Entrega · ${pedidoActivo.cliente_nombre || 'Cliente'}`;
+    }
+    document.getElementById('btnPlegarHoja').addEventListener('click', () => { navigator.vibrate?.(15); plegarHoja(true); });
+    document.getElementById('btnExpandirHoja').addEventListener('click', () => { navigator.vibrate?.(15); plegarHoja(false); });
+    try {
+      if (localStorage.getItem(PREF_HOJA) === '1') plegarHoja(true, { animar: false });
+    } catch { /* sin almacenamiento: arranca abierto */ }
+
     const handle = document.getElementById('swipeHandle');
     const track = document.getElementById('swipeTrack');
     const fill = document.getElementById('swipeFill');
@@ -2084,6 +2319,7 @@
       // Actualizar mapa para apuntar al cliente
       actualizarRutaYNavegacion();
       refrescarResumen();
+      actualizarTextoAsa();
     }
 
     // -------------------------------------------------------------------------
@@ -2348,6 +2584,7 @@
       const idCadeteFinal = (cadeteActual && cadeteActual.id_cad) || (pedidoActivo && pedidoActivo.id_cadete);
 
       localStorage.removeItem(`order_start_time_${pedidoActivo.id_pedido}`);
+      localStorage.removeItem(CLAVE_RUTA);
       localStorage.removeItem(storageKey);
       sessionStorage.removeItem(storageKey);
       localStorage.removeItem('active_order');
