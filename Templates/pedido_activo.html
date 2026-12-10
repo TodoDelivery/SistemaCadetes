@@ -819,6 +819,7 @@
     } from '../Scripts/conexion_rt_pedido_en_curso.js';
     import { iniciarColaCadete } from '../Scripts/cola_cadete.js';
     import { cargarEstiloMapa, crearPin, mostrarDireccion, direccionDePunto } from '../Scripts/mapa_td.js';
+    import { crearPuckVehiculo, rumboPuck, modoPuck } from '../Scripts/vehiculo_mapa.js';
 
     let stage = 1; // 1: Al local, 2: Retirado / Al cliente
     let comision = COMISION_POR_DEFECTO; // % que se rinde a la empresa (lo edita el admin)
@@ -1208,15 +1209,12 @@
         actualizarBotonesMapa();
       });
 
-      // 1. Puck del cadete: punto con flecha, apoyado sobre el plano del mapa (se inclina y gira con él)
-      const raizPuck = document.createElement('div');
-      raizPuck.innerHTML = `
-        <div class="td-puck${rumboCadete == null ? ' sin-rumbo' : ''}">
-          <div class="td-puck__halo"></div>
-          <div class="td-puck__cono"></div>
-          <div class="td-puck__punto"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 3.5 18.5 19 12 15.2 5.5 19z"/></svg></div>
-        </div>`;
-      puckEl = raizPuck.firstElementChild;
+      // 1. Puck del cadete: su moto o su auto, apoyado sobre el plano del mapa (se inclina y gira con él;
+      //    con el mapa inclinado se ve en 3D)
+      const { raiz: raizPuck, puck } = crearPuckVehiculo(pedidoActivo.vehiculo_cadete || cadeteActual?.vehiculo_cad, { sinRumbo: rumboCadete == null });
+      puckEl = puck;
+      modoPuck(puckEl, map);
+      map.on('pitch', () => modoPuck(puckEl, map));
       anim.puck = [coordsInicio.lng, coordsInicio.lat];
       anim.puckDestino = [currentCadetCoords.lng, currentCadetCoords.lat];
       cadetMarker = new maplibregl.Marker({ element: raizPuck, rotationAlignment: 'map', pitchAlignment: 'map' })
@@ -1788,6 +1786,7 @@
           anim.rumbo = rumboCadete;
         }
         cadetMarker?.setRotation(anim.rumbo);
+        rumboPuck(puckEl, anim.rumbo);
       }
 
       // 3. La cámara acompaña al puck (y gira con él si la brújula está activa)
