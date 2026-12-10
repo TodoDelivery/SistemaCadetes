@@ -326,7 +326,7 @@
     /* ---------- Vistas, modales y chat ---------- */
     .view-screen { display: none; }
     .view-screen.active { display: flex; animation: tdVistaEntra .35s cubic-bezier(.16, 1, .3, 1); }
-    #incidentModalContent, #chatModalContent { transition-timing-function: cubic-bezier(.16, 1, .3, 1) !important; }
+    #chatModalContent { transition-timing-function: cubic-bezier(.16, 1, .3, 1) !important; }
     .burbuja-entra { animation: tdBurbuja .28s cubic-bezier(.16, 1, .3, 1); }
     .entra-abajo { animation: tdEntraAbajo .5s cubic-bezier(.16, 1, .3, 1) both; }
     .entra-arriba { animation: tdEntraArriba .5s cubic-bezier(.16, 1, .3, 1) both; }
@@ -708,50 +708,6 @@
     </main>
 
     <!-- ======================================================== -->
-    <!-- MODAL DE REPORTE DE PROBLEMAS / INCIDENCIAS EN RUTA      -->
-    <!-- ======================================================== -->
-    <div id="incidentModal" class="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-end sm:items-center justify-center p-0 sm:p-4 opacity-0 pointer-events-none transition-opacity duration-300">
-      <div id="incidentModalContent" class="w-full max-w-md max-h-[100dvh] overflow-y-auto bg-brand-surface border-t sm:border border-brand-border rounded-t-3xl sm:rounded-3xl p-5 sm:p-6 pb-[max(1.25rem,env(safe-area-inset-bottom))] space-y-4 transform translate-y-full sm:translate-y-0 transition-transform duration-300">
-        
-        <div class="flex items-start justify-between border-b border-brand-border/60 pb-3">
-          <div class="flex items-center gap-2.5">
-            <img src="../pruebas_pedidos/images/logo.svg" alt="Todo Delivery Logo" class="h-9 w-auto max-w-[36px] object-contain drop-shadow-[0_2px_8px_rgba(255,122,0,0.25)] shrink-0" />
-            <div>
-              <h3 class="text-sm font-extrabold text-white">Reportar Incidencia</h3>
-              <p id="incidentModalOrderId" class="text-[11px] text-brand-textMuted">Orden #4820 &bull; Todo <span class="text-[#FF7A00] font-bold">Delivery</span> Central</p>
-            </div>
-          </div>
-          <button onclick="closeIncidentModal()" class="w-8 h-8 rounded-full bg-brand-surfaceLight border border-brand-border flex items-center justify-center text-brand-textMuted hover:text-white">
-            &times;
-          </button>
-        </div>
-
-        <div class="space-y-2">
-          <button onclick="submitIncident('El cliente no atiende la puerta ni el teléfono')" class="w-full p-3.5 rounded-xl bg-brand-surfaceLight border border-brand-border hover:border-brand-danger/50 text-left text-xs font-bold text-white flex items-center justify-between active:scale-98 transition-all">
-            <span>Cliente no responde al timbre / llamada</span>
-            <span class="text-brand-textMuted">&gt;</span>
-          </button>
-          <button onclick="submitIncident('Dirección de entrega incorrecta o inaccesible')" class="w-full p-3.5 rounded-xl bg-brand-surfaceLight border border-brand-border hover:border-brand-danger/50 text-left text-xs font-bold text-white flex items-center justify-between active:scale-98 transition-all">
-            <span>Dirección incorrecta o no existe</span>
-            <span class="text-brand-textMuted">&gt;</span>
-          </button>
-          <button onclick="submitIncident('Cliente se niega a pagar o cancela en puerta')" class="w-full p-3.5 rounded-xl bg-brand-surfaceLight border border-brand-border hover:border-brand-danger/50 text-left text-xs font-bold text-white flex items-center justify-between active:scale-98 transition-all">
-            <span>Cliente se niega a pagar el efectivo</span>
-            <span class="text-brand-textMuted">&gt;</span>
-          </button>
-          <button onclick="submitIncident('Problema mecánico en moto o accidente vial')" class="w-full p-3.5 rounded-xl bg-brand-surfaceLight border border-brand-border hover:border-brand-danger/50 text-left text-xs font-bold text-white flex items-center justify-between active:scale-98 transition-all">
-            <span>Problema con mi vehículo / Emergencia</span>
-            <span class="text-brand-textMuted">&gt;</span>
-          </button>
-        </div>
-
-        <a href="tel:549264000000" class="w-full py-3 rounded-xl bg-brand-surface border border-brand-border text-center text-xs font-bold text-brand-accent block hover:underline">
-          Llamar de urgencia a la Central
-        </a>
-      </div>
-    </div>
-
-    <!-- ======================================================== -->
     <!-- MODAL DE CHAT EN TIEMPO REAL CON EL CLIENTE             -->
     <!-- ======================================================== -->
     <div id="chatModal" onclick="if (event.target === this) closeChatModal()" class="chat-velo opacity-0 pointer-events-none">
@@ -818,6 +774,7 @@
       detenerAvisoCobro
     } from '../Scripts/conexion_rt_pedido_en_curso.js';
     import { iniciarColaCadete } from '../Scripts/cola_cadete.js';
+    import { iniciarReclamo } from '../Scripts/reclamos.js';
     import { cargarEstiloMapa, crearPin, mostrarDireccion, direccionDePunto, COLOR_RUTA } from '../Scripts/mapa_td.js';
     import { crearPuckVehiculo, rumboPuck, modoPuck } from '../Scripts/vehiculo_mapa.js';
 
@@ -2587,24 +2544,10 @@
       updateCalcUI();
     };
 
+    // Reclamo a la central (Scripts/reclamos.js): se guarda como ticket y la central responde en "Mis reclamos"
     window.openIncidentModal = function() {
-      const modal = document.getElementById('incidentModal');
-      const content = document.getElementById('incidentModalContent');
-      modal.classList.remove('opacity-0', 'pointer-events-none');
-      content.classList.remove('translate-y-full');
-    };
-
-    window.closeIncidentModal = function() {
-      const modal = document.getElementById('incidentModal');
-      const content = document.getElementById('incidentModalContent');
-      content.classList.add('translate-y-full');
-      modal.classList.add('opacity-0', 'pointer-events-none');
-    };
-
-    window.submitIncident = function(motive) {
-      if ("vibrate" in navigator) navigator.vibrate([100, 50, 100]);
-      window.closeIncidentModal();
-      alert(`Alerta enviada a la Central:\n"${motive}"`);
+      if (!cadeteActual?.id_cad) return;
+      iniciarReclamo(cadeteActual, pedidoActivo?.id_pedido ? { id_pedido: pedidoActivo.id_pedido } : null);
     };
 
     window.completeOrderAndExit = async function() {

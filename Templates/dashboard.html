@@ -396,6 +396,21 @@
         </a>
       </div>
 
+      <!-- Mis reclamos: historial y conversación con la central (reclamos.html) -->
+      <a id="perfilReclamos" href="reclamos.html"
+        class="td-tile px-4 py-3 flex items-center justify-between gap-3 active:scale-[0.98] transition-transform">
+        <div class="min-w-0">
+          <p class="text-xs font-bold text-white">Mis reclamos</p>
+          <p id="perfilReclamosEstado" class="text-[11px] text-brand-textMuted mt-0.5 truncate">Reportes a la central y sus respuestas</p>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <span id="perfilReclamosBadge" class="hidden min-w-[1.25rem] h-5 px-1.5 rounded-full bg-brand-danger text-white text-[10px] font-black items-center justify-center"></span>
+          <svg class="w-3.5 h-3.5 text-brand-textMuted" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"></path>
+          </svg>
+        </div>
+      </a>
+
       <!-- Contacto con la central (número que carga la admin en Ajustes) -->
       <a id="perfilWhatsappCentral" href="#" target="_blank" rel="noopener"
         class="hidden w-full py-3 px-4 rounded-2xl bg-brand-surfaceLight border border-white/[0.08] text-white font-bold text-xs flex items-center justify-center gap-2 active:scale-[0.98] transition-transform">
@@ -731,6 +746,7 @@
     import { permisoAvisos, activarAvisos, sincronizarAvisos, desactivarAvisos } from '../Scripts/avisos_push.js';
     import { iniciarColaCadete, detenerColaCadete } from '../Scripts/cola_cadete.js';
     import { reintentarEstadosPendientes, vigilarEstadosPendientes } from '../Scripts/estados_pendientes.js';
+    import { misReclamos } from '../Scripts/reclamos.js';
 
     // Una entrega (o un retiro) confirmada sin señal queda guardada en el celular: se manda apenas haya red
     vigilarEstadosPendientes();
@@ -1960,6 +1976,29 @@
       }
     }
 
+    // Mis reclamos: cuántos siguen abiertos y si la central respondió algo sin leer
+    async function pintarReclamosPerfil() {
+      const enlace = document.getElementById('perfilReclamos');
+      if (!enlace || !cadeteActual?.id_cad) return;
+      enlace.href = `reclamos.html?id_cad=${cadeteActual.id_cad}`;
+      try {
+        const lista = await misReclamos(cadeteActual.id_cad);
+        const abiertos = lista.filter(r => r.estado !== 'resuelto').length;
+        const sinLeer = lista.reduce((n, r) => n + (r.no_leidos || 0), 0);
+        if (lista.length) {
+          document.getElementById('perfilReclamosEstado').textContent = sinLeer
+            ? 'La central te respondió'
+            : abiertos ? (abiertos === 1 ? '1 reclamo abierto' : `${abiertos} reclamos abiertos`) : 'Todos resueltos';
+        }
+        const badge = document.getElementById('perfilReclamosBadge');
+        badge.textContent = String(sinLeer);
+        badge.classList.toggle('hidden', !sinLeer);
+        badge.classList.toggle('flex', sinLeer > 0);
+      } catch (err) {
+        console.warn('[Perfil] No se pudo leer el resumen de reclamos:', err);
+      }
+    }
+
     window.openCadetProfileDropdown = function () {
       const hoja = document.getElementById('cadetProfileSheet');
       const chevron = document.getElementById('cadetChevron');
@@ -1968,6 +2007,7 @@
       sincronizarDatosDropdown();
       pintarAvisosPerfil();
       pintarWhatsappCentral();
+      pintarReclamosPerfil();
 
       hoja.classList.remove('hidden');
       hoja.setAttribute('aria-hidden', 'false');

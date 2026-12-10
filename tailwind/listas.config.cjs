@@ -23,4 +23,4 @@ const tema = {
       }
     };
 
-module.exports = { content: ["./Templates/cashout.html", "./Templates/Historial.html", "./Scripts/*.js"], ...tema };
+module.exports = { content: ["./Templates/cashout.html", "./Templates/Historial.html", "./Templates/reclamos.html", "./Scripts/*.js"], ...tema };

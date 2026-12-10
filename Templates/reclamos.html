@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#090B10" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>Todo Delivery - Mis reclamos</title>
+  <link rel="icon" type="image/svg+xml" href="../images/icons/icon.svg" />
+  <link rel="apple-touch-icon" href="../images/icons/apple-touch-icon.png" />
+  <link rel="manifest" href="../manifest.webmanifest" />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800;900&display=swap" rel="stylesheet">
+
+  <style>
+    * { -webkit-tap-highlight-color: transparent; box-sizing: border-box; }
+    @view-transition { navigation: auto; }
+    body { background-color: #090B10; color: #FFFFFF; overflow-x: hidden; min-height: 100dvh; }
+  </style>
+  <!-- Tailwind compilado (npm run css). Usa la paleta de las listas (como el historial) -->
+  <link rel="stylesheet" href="../Styles/tailwind-listas.css" />
+</head>
+<body class="flex flex-col min-h-[100dvh] max-w-md mx-auto bg-brand-bg relative">
+
+  <header class="px-4 sm:px-5 pb-4 pt-6 sm:pt-7 flex items-center justify-between gap-2 border-b border-brand-border/60 sticky top-0 bg-brand-bg/95 backdrop-blur-md z-30">
+    <div class="flex items-center gap-3 min-w-0">
+      <button id="btnVolver" type="button" aria-label="Volver" class="w-10 h-10 shrink-0 rounded-xl bg-brand-surface border border-brand-border flex items-center justify-center text-brand-textMuted active:scale-95 transition-transform">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"></path>
+        </svg>
+      </button>
+      <div class="min-w-0">
+        <h1 id="tituloCabecera" class="text-base font-extrabold text-white leading-tight truncate">Mis reclamos</h1>
+        <p id="subtituloCabecera" class="text-xs text-brand-textMuted mt-0.5 truncate">Reportes a la central y sus respuestas</p>
+      </div>
+    </div>
+    <button id="btnNuevo" type="button" class="h-10 px-3.5 rounded-xl bg-brand-danger/15 border border-brand-danger/30 text-brand-danger text-xs font-extrabold shrink-0 active:scale-95 transition-transform">
+      + Nuevo
+    </button>
+  </header>
+
+  <!-- Lista -->
+  <main id="vistaLista" class="p-4 sm:p-5 space-y-2.5">
+    <p class="text-[11px] text-brand-textMuted px-1">Para reportar un problema de un viaje, usá el botón "Reclamo" en la pantalla del viaje.</p>
+    <div id="listaReclamos" class="space-y-2.5">
+      <p class="py-10 text-center text-xs text-brand-textMuted">Cargando…</p>
+    </div>
+  </main>
+
+  <!-- Conversación -->
+  <main id="vistaReclamo" class="hidden flex-1 flex flex-col">
+    <div class="p-4 sm:p-5 pb-2 space-y-2">
+      <div class="flex items-center gap-2 flex-wrap">
+        <span id="chipEstado" class="px-2.5 py-0.5 rounded-full border text-[10px] font-extrabold uppercase tracking-wider"></span>
+        <span id="datoReclamo" class="text-[11px] font-bold text-brand-textMuted"></span>
+      </div>
+      <h2 id="tituloReclamo" class="text-sm font-extrabold text-white"></h2>
+      <a id="linkWhatsapp" href="#" target="_blank" rel="noopener"
+        class="hidden w-full h-10 rounded-xl bg-brand-surface border border-brand-border text-white text-xs font-bold items-center justify-center gap-1.5 active:scale-[0.98] transition-transform">
+        💬 Seguir por WhatsApp con la central
+      </a>
+    </div>
+    <div id="mensajes" class="flex-1 px-4 sm:px-5 py-2 flex flex-col gap-2.5" aria-live="polite"></div>
+    <p id="avisoResuelto" class="hidden mx-4 sm:mx-5 mb-2 px-3 py-2 rounded-xl bg-brand-accent/10 border border-brand-accent/30 text-brand-accent text-[11px] font-bold">
+      ✅ La central dio este reclamo por resuelto. Si escribís, se vuelve a abrir.
+    </p>
+    <form id="formMensaje" class="sticky bottom-0 p-3 sm:p-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] bg-brand-bg/95 backdrop-blur border-t border-brand-border/60 flex items-end gap-2">
+      <label for="inpMensaje" class="sr-only">Mensaje para la central</label>
+      <textarea id="inpMensaje" rows="1" maxlength="1000" placeholder="Escribile a la central…"
+        class="flex-1 min-h-[2.75rem] max-h-32 px-3.5 py-2.5 rounded-xl bg-brand-surfaceLight border border-brand-border text-sm text-white placeholder:text-brand-textMuted focus:outline-none focus:border-brand-accent resize-none"></textarea>
+      <button id="btnEnviar" type="submit" class="h-11 px-4 rounded-xl bg-brand-accent text-brand-bg text-sm font-extrabold active:scale-95 transition-transform disabled:opacity-50">Enviar</button>
+    </form>
+  </main>
+
+  <script type="module">
+    import { supabase } from '../Scripts/conexion_supabase.js';
+    import { iniciarAvisoPedidoEntrante } from '../Scripts/aviso_pedido_entrante.js';
+    import {
+      misReclamos, verReclamo, escribirEnReclamo, escucharReclamos, iniciarReclamo, enlaceWhatsappCentral,
+      textoWhatsapp, errorReclamo, avisoBreve, ESTADOS_RECLAMO
+    } from '../Scripts/reclamos.js';
+
+    // Sesión del cadete: igual que el historial (id en la URL, en la pestaña o en el celular)
+    const params = new URLSearchParams(window.location.search);
+    const urlCadId = params.get('id_cad') || params.get('cadete');
+    let cadeteActual = null;
+    if (urlCadId) {
+      cadeteActual = { id_cad: Number(urlCadId) };
+      sessionStorage.setItem('cadet_tab_id', String(urlCadId));
+    } else if (sessionStorage.getItem('cadet_tab_id')) {
+      cadeteActual = { id_cad: Number(sessionStorage.getItem('cadet_tab_id')) };
+    } else {
+      try {
+        const guardada = JSON.parse(localStorage.getItem('cadet_session') || 'null');
+        if (guardada?.id_cad) cadeteActual = { ...guardada };
+      } catch { /* sin sesión guardada */ }
+    }
+    if (!cadeteActual?.id_cad) {
+      window.location.href = '../index.html';
+      throw new Error('Sesión no iniciada');
+    }
+
+    const $ = (id) => document.getElementById(id);
+    const urlBase = `reclamos.html?id_cad=${cadeteActual.id_cad}`;
+    let abierto = null;
+    let enviando = false;
+
+    window.addEventListener('DOMContentLoaded', iniciar);
+
+    async function iniciar() {
+      iniciarAvisoPedidoEntrante(cadeteActual);
+      supabase.from('Cadetes').select('nombre_cad, alias_cad').eq('id_cad', cadeteActual.id_cad).maybeSingle()
+        .then(({ data }) => { if (data) cadeteActual = { ...cadeteActual, ...data }; });
+
+      $('btnVolver').addEventListener('click', () => {
+        if (abierto) mostrarLista({ apilar: true });
+        else window.location.href = `dashboard.html?id_cad=${cadeteActual.id_cad}`;
+      });
+      $('btnNuevo').addEventListener('click', async () => {
+        const reclamo = await iniciarReclamo(cadeteActual, null);
+        if (reclamo) mostrarReclamo(reclamo.id_reclamo, { apilar: true });
+      });
+      $('formMensaje').addEventListener('submit', enviarMensaje);
+      $('inpMensaje').addEventListener('input', ajustarAlto);
+      window.addEventListener('popstate', () => {
+        const id = Number(new URLSearchParams(location.search).get('reclamo'));
+        id ? mostrarReclamo(id) : mostrarLista();
+      });
+
+      escucharReclamos(cadeteActual.id_cad, ({ id_reclamo }) => {
+        if (abierto && abierto.reclamo.id_reclamo === id_reclamo) mostrarReclamo(id_reclamo);
+        else if (!abierto) cargarLista();
+      });
+
+      const id = Number(params.get('reclamo'));
+      id ? mostrarReclamo(id) : mostrarLista();
+    }
+
+    function hace(fecha) {
+      const d = new Date(fecha);
+      const seg = (Date.now() - d.getTime()) / 1000;
+      if (seg < 60) return 'recién';
+      if (seg < 3600) return `hace ${Math.floor(seg / 60)} min`;
+      if (seg < 86400) return `hace ${Math.floor(seg / 3600)} h`;
+      return d.toLocaleDateString('es-AR', { day: 'numeric', month: 'short' });
+    }
+
+    function hora(fecha) {
+      const d = new Date(fecha);
+      const hoy = d.toDateString() === new Date().toDateString();
+      return d.toLocaleString('es-AR', hoy ? { hour: '2-digit', minute: '2-digit' } : { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+    }
+
+    function pintarChip(nodo, estado) {
+      const def = ESTADOS_RECLAMO[estado] || ESTADOS_RECLAMO.abierto;
+      nodo.textContent = def.texto;
+      nodo.className = `px-2.5 py-0.5 rounded-full border text-[10px] font-extrabold uppercase tracking-wider ${def.clases}`;
+    }
+
+    function ponerCabecera(titulo, subtitulo, conNuevo) {
+      $('tituloCabecera').textContent = titulo;
+      $('subtituloCabecera').textContent = subtitulo;
+      $('btnNuevo').classList.toggle('hidden', !conNuevo);
+    }
+
+    // ---------- Lista ----------
+    async function mostrarLista({ apilar = false } = {}) {
+      abierto = null;
+      if (apilar) history.pushState({}, '', urlBase);
+      ponerCabecera('Mis reclamos', 'Reportes a la central y sus respuestas', true);
+      $('vistaReclamo').classList.add('hidden');
+      $('vistaLista').classList.remove('hidden');
+      await cargarLista();
+    }
+
+    async function cargarLista() {
+      const cont = $('listaReclamos');
+      try {
+        const lista = await misReclamos(cadeteActual.id_cad);
+        if (!lista.length) {
+          cont.innerHTML = `
+            <div class="py-10 px-6 text-center bg-brand-surface border border-brand-border rounded-2xl">
+              <p class="text-3xl" aria-hidden="true">🙌</p>
+              <p class="mt-2 text-sm font-extrabold text-white">No tenés reclamos</p>
+              <p class="mt-1 text-xs text-brand-textMuted">Si algo sale mal en un viaje, reportalo y la central te responde acá.</p>
+            </div>`;
+          return;
+        }
+        cont.replaceChildren(...lista.map(r => {
+          const fila = document.createElement('button');
+          fila.type = 'button';
+          fila.className = 'w-full text-left p-3.5 bg-brand-surface border border-brand-border rounded-2xl flex items-start gap-3 active:scale-[0.99] transition-transform';
+          fila.innerHTML = `
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center gap-2 flex-wrap">
+                <span data-chip></span>
+                <span data-dato class="text-[11px] font-bold text-brand-textMuted"></span>
+              </div>
+              <p data-motivo class="mt-1.5 text-sm font-extrabold text-white truncate"></p>
+              <p data-ultimo class="text-xs text-brand-textMuted truncate"></p>
+            </div>
+            <div class="flex flex-col items-end gap-1.5 shrink-0">
+              <span data-cuando class="text-[11px] text-brand-textMuted"></span>
+              <span data-nuevos class="hidden min-w-[1.25rem] h-5 px-1.5 rounded-full bg-brand-danger text-white text-[10px] font-black items-center justify-center"></span>
+            </div>`;
+          pintarChip(fila.querySelector('[data-chip]'), r.estado);
+          fila.querySelector('[data-dato]').textContent = `#${r.id_reclamo}${r.id_pedido ? ` · Pedido #${r.id_pedido}` : ''}`;
+          fila.querySelector('[data-motivo]').textContent = r.motivo;
+          fila.querySelector('[data-ultimo]').textContent = `${r.ultimo_autor === 'central' ? 'Central: ' : ''}${r.ultimo_texto || ''}`;
+          fila.querySelector('[data-cuando]').textContent = hace(r.actualizado_en);
+          if (r.no_leidos > 0) {
+            const nuevos = fila.querySelector('[data-nuevos]');
+            nuevos.textContent = String(r.no_leidos);
+            nuevos.classList.remove('hidden');
+            nuevos.classList.add('flex');
+          }
+          fila.addEventListener('click', () => mostrarReclamo(r.id_reclamo, { apilar: true }));
+          return fila;
+        }));
+      } catch (err) {
+        console.error('[Reclamos] No se pudo cargar la lista:', err);
+        cont.innerHTML = '<p class="py-10 text-center text-xs font-bold text-brand-danger">No se pudieron cargar tus reclamos.</p>';
+      }
+    }
+
+    // ---------- Conversación ----------
+    async function mostrarReclamo(id, { apilar = false } = {}) {
+      if (apilar) history.pushState({ reclamo: id }, '', `${urlBase}&reclamo=${id}`);
+      $('vistaLista').classList.add('hidden');
+      $('vistaReclamo').classList.remove('hidden');
+      try {
+        abierto = await verReclamo(cadeteActual.id_cad, id);
+        pintarReclamo();
+      } catch (err) {
+        console.error('[Reclamos] No se pudo abrir:', err);
+        avisoBreve('No se pudo abrir el reclamo.', { error: true });
+        mostrarLista({ apilar: true });
+      }
+    }
+
+    function pintarReclamo() {
+      const { reclamo: r, mensajes } = abierto;
+      ponerCabecera(`Reclamo #${r.id_reclamo}`, r.id_pedido ? `Pedido #${r.id_pedido}` : 'Sin pedido', false);
+      pintarChip($('chipEstado'), r.estado);
+      $('datoReclamo').textContent = new Date(r.creado_en).toLocaleDateString('es-AR', { day: 'numeric', month: 'long' });
+      $('tituloReclamo').textContent = r.motivo;
+      $('avisoResuelto').classList.toggle('hidden', r.estado !== 'resuelto');
+
+      enlaceWhatsappCentral(textoWhatsapp(cadeteActual, r)).then(href => {
+        const link = $('linkWhatsapp');
+        link.classList.toggle('hidden', !href);
+        link.classList.toggle('flex', Boolean(href));
+        if (href) link.href = href;
+      });
+
+      $('mensajes').replaceChildren(...mensajes.map(m => {
+        if (m.autor === 'sistema') {
+          const p = document.createElement('p');
+          p.className = 'self-center px-3 py-1 rounded-full bg-brand-surface border border-brand-border text-[11px] font-bold text-brand-textMuted text-center';
+          p.textContent = `${m.texto} · ${hora(m.creado_en)}`;
+          return p;
+        }
+        const mio = m.autor === 'cadete';
+        const caja = document.createElement('div');
+        caja.className = mio
+          ? 'self-end max-w-[85%] px-3.5 py-2.5 rounded-2xl rounded-br-md bg-brand-accent text-brand-bg'
+          : 'self-start max-w-[85%] px-3.5 py-2.5 rounded-2xl rounded-bl-md bg-brand-surfaceLight border border-brand-border text-white';
+        caja.innerHTML = '<p class="text-sm font-semibold whitespace-pre-wrap break-words"></p><p class="mt-1 text-[10px] font-bold opacity-70"></p>';
+        caja.firstElementChild.textContent = m.texto;
+        caja.lastElementChild.textContent = `${mio ? 'Vos' : 'Central'} · ${hora(m.creado_en)}`;
+        if (mio) caja.lastElementChild.classList.add('text-right');
+        return caja;
+      }));
+      requestAnimationFrame(() => window.scrollTo({ top: document.body.scrollHeight }));
+    }
+
+    function ajustarAlto() {
+      const t = $('inpMensaje');
+      t.style.height = 'auto';
+      t.style.height = `${Math.min(t.scrollHeight, 128)}px`;
+    }
+
+    async function enviarMensaje(e) {
+      e.preventDefault();
+      const texto = $('inpMensaje').value.trim();
+      if (!texto || enviando || !abierto) return;
+      enviando = true;
+      $('btnEnviar').disabled = true;
+      try {
+        abierto = await escribirEnReclamo(cadeteActual.id_cad, abierto.reclamo.id_reclamo, texto);
+        $('inpMensaje').value = '';
+        ajustarAlto();
+        pintarReclamo();
+      } catch (err) {
+        console.error('[Reclamos] No se pudo enviar el mensaje:', err);
+        avisoBreve(errorReclamo(err), { error: true });
+      } finally {
+        enviando = false;
+        $('btnEnviar').disabled = false;
+      }
+    }
+  </script>
+</body>
+</html>
