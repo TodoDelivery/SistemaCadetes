@@ -289,6 +289,9 @@
       border-top: 1px solid rgba(255, 255, 255, .06);
       background: #111318;
     }
+    /* Chat plegable de la pantalla de cobro: alto fijo y sin margen del borde inferior del teléfono */
+    .chat-lista--cobro { flex: none; height: 220px; }
+    .chat-pie--cobro { padding-bottom: 12px; background: transparent; }
     .chat-rapidas { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 10px; }
     .chat-rapidas button {
       flex-shrink: 0; white-space: nowrap; padding: 7px 13px; border-radius: 9999px;
@@ -597,26 +600,44 @@
           </div>
         </section>
 
-        <!-- Botón Desplegable Calculadora -->
-        <button 
-          type="button" 
-          onclick="toggleCalcDrawer()" 
-          class="w-full py-3.5 px-4 rounded-2xl bg-brand-surface border border-brand-border hover:border-brand-accent/40 text-xs font-bold text-white flex items-center justify-between transition-all"
-        >
-          <div class="flex items-center gap-2">
-            <svg class="w-4 h-4 text-brand-accent" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <!-- Selector: calculadora o chat. Se ve uno a la vez en el panel de abajo (tocar el activo lo cierra) -->
+        <div role="tablist" aria-label="Herramientas de cobro" class="grid grid-cols-2 gap-1 p-1 rounded-2xl bg-brand-surface border border-brand-border">
+          <button
+            type="button"
+            role="tab"
+            id="tabCobroCalc"
+            aria-selected="false"
+            aria-controls="calcDrawer"
+            onclick="elegirHerramientaCobro('calc')"
+            class="py-3 px-2 rounded-xl text-xs font-bold text-brand-textMuted flex items-center justify-center gap-2 transition-colors"
+          >
+            <svg class="w-4 h-4 text-brand-accent shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
               <rect x="4" y="2" width="16" height="20" rx="2"></rect>
               <line x1="8" y1="6" x2="16" y2="6"></line>
               <line x1="16" y1="14" x2="16" y2="18"></line>
               <path d="M8 10h.01M12 10h.01M16 10h.01M8 14h.01M12 14h.01M8 18h.01M12 18h.01"></path>
             </svg>
-            <span>Calculadora Rápida de Vuelto</span>
-          </div>
-          <span id="calcToggleChevron" class="text-brand-textMuted text-xs font-extrabold">Abrir ▼</span>
-        </button>
+            <span>Calcular vuelto</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            id="tabCobroChat"
+            aria-selected="false"
+            aria-controls="checkoutChatDrawer"
+            onclick="elegirHerramientaCobro('chat')"
+            class="py-3 px-2 rounded-xl text-xs font-bold text-brand-textMuted flex items-center justify-center gap-2 transition-colors"
+          >
+            <svg class="w-4 h-4 text-brand-accent shrink-0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24">
+              <path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"></path>
+            </svg>
+            <span>Chat con el cliente</span>
+            <span id="checkoutChatDot" class="hidden w-2 h-2 rounded-full bg-brand-warning animate-pulse shrink-0" aria-label="Mensajes nuevos"></span>
+          </button>
+        </div>
 
-        <!-- Bloque Calculadora -->
-        <div id="calcDrawer" class="hidden space-y-2 bg-brand-surface p-3.5 rounded-2xl border border-brand-border">
+        <!-- Panel: Calculadora -->
+        <div id="calcDrawer" role="tabpanel" aria-labelledby="tabCobroCalc" class="hidden space-y-2 bg-brand-surface p-3.5 rounded-2xl border border-brand-border">
           <div class="bg-black/60 p-3 rounded-xl border border-brand-border flex items-center justify-between">
             <div>
               <span class="text-[10px] text-brand-textMuted uppercase font-bold block">Paga con:</span>
@@ -647,6 +668,26 @@
             <button onclick="clearCalc()" class="py-2 rounded-xl bg-brand-danger/20 text-brand-danger active:scale-95 font-black text-xs">C</button>
             <button onclick="appendNum('0')" class="py-2 rounded-xl bg-brand-surfaceLight text-white active:scale-95">0</button>
             <button onclick="appendNum('00')" class="py-2 rounded-xl bg-brand-surfaceLight text-white active:scale-95 text-xs">00</button>
+          </div>
+        </div>
+
+        <!-- Panel: Chat con el cliente (los mismos mensajes que el chat del mapa, en vivo) -->
+        <div id="checkoutChatDrawer" role="tabpanel" aria-labelledby="tabCobroChat" class="hidden bg-brand-surface rounded-2xl border border-brand-border overflow-hidden">
+          <div id="checkoutChatList" class="chat-lista chat-lista--cobro">
+            <div class="chat-aviso"><span>Chat privado de este pedido</span></div>
+          </div>
+          <div class="chat-pie chat-pie--cobro">
+            <div class="chat-rapidas no-scrollbar">
+              <button type="button" onclick="sendQuickReply('¡Ya estoy en la puerta! 📍')">📍 En la puerta</button>
+              <button type="button" onclick="sendQuickReply('¿Me abrís, por favor? 🚪')">🚪 ¿Me abrís?</button>
+              <button type="button" onclick="sendQuickReply('¿Tenés el monto justo? 💵')">💵 ¿Monto justo?</button>
+            </div>
+            <form onsubmit="handleSendChat(event, 'checkoutChatInput')" class="chat-redactar">
+              <input id="checkoutChatInput" type="text" maxlength="500" placeholder="Escribí un mensaje…" autocomplete="off" enterkeyhint="send" aria-label="Mensaje para el cliente" />
+              <button type="submit" aria-label="Enviar">
+                <svg fill="currentColor" viewBox="0 0 24 24"><path d="M3.4 20.4 21 12 3.4 3.6l-.01 6.53L15 12 3.39 13.87z"></path></svg>
+              </button>
+            </form>
           </div>
         </div>
 
@@ -792,7 +833,13 @@
     });
     let inputCashStr = "0";
     let isChatOpen = false;
+    let checkoutChatAbierto = false; // chat elegido en el selector de la pantalla de cobro
     const chatBubbles = new Map();   // id_mensaje -> { row, timeLabel, hora }
+    // Donde se pinta el chat: el modal del mapa y el plegable de la pantalla de cobro (cada uno con sus burbujas)
+    const VISTAS_CHAT = [
+      { idLista: 'chatMessagesList', burbujas: chatBubbles },
+      { idLista: 'checkoutChatList', burbujas: new Map() }
+    ];
     const chatNoEnviados = new Set(); // mensajes propios que no salieron ni en vivo ni a la BD
     let chatMensajes = [];           // última lista completa del chat
     let chatVistoHasta = '';         // timestamp del último mensaje del cliente que el cadete ya vio
@@ -2212,6 +2259,11 @@
       // avisa que se canceló (si no se estaba avisando, no se manda nada)
       if (screenId === 'view-checkout') iniciarAvisoCobro(orderTotal);
       else detenerAvisoCobro({ avisarCancelado: true });
+      // Con el chat plegable abierto, al entrar al cobro los mensajes quedan vistos
+      if (screenId === 'view-checkout' && checkoutChatAbierto) {
+        scrollChatToBottom();
+        actualizarNoLeidosChat();
+      }
       // El mapa estuvo oculto mientras se veía el cobro: que vuelva a medir su lienzo
       if (screenId === 'view-route' && map) requestAnimationFrame(() => map.resize());
     };
@@ -2354,9 +2406,40 @@
       modal.classList.add('opacity-0', 'pointer-events-none');
     };
 
-    window.handleSendChat = async function(e) {
+    // Selector de la pantalla de cobro: calculadora o chat (los mismos mensajes que el del mapa), uno a la vez.
+    // Tocar la opción que ya está abierta la cierra.
+    let herramientaCobro = null; // 'calc' | 'chat' | null
+    const HERRAMIENTAS_COBRO = {
+      calc: { tab: 'tabCobroCalc', panel: 'calcDrawer' },
+      chat: { tab: 'tabCobroChat', panel: 'checkoutChatDrawer' }
+    };
+
+    window.elegirHerramientaCobro = function(cual) {
+      if ("vibrate" in navigator) navigator.vibrate(20);
+      herramientaCobro = herramientaCobro === cual ? null : cual;
+      checkoutChatAbierto = herramientaCobro === 'chat';
+
+      for (const [clave, { tab, panel }] of Object.entries(HERRAMIENTAS_COBRO)) {
+        const activa = clave === herramientaCobro;
+        const boton = document.getElementById(tab);
+        boton.setAttribute('aria-selected', String(activa));
+        boton.classList.toggle('bg-brand-surfaceLight', activa);
+        boton.classList.toggle('text-white', activa);
+        boton.classList.toggle('text-brand-textMuted', !activa);
+        document.getElementById(panel).classList.toggle('hidden', !activa);
+      }
+      if (checkoutChatAbierto) scrollChatToBottom();
+      actualizarNoLeidosChat();
+    };
+
+    // El cadete está viendo los mensajes: el chat del mapa abierto, o el plegable abierto en la pantalla de cobro
+    function chatALaVista() {
+      return isChatOpen || (checkoutChatAbierto && document.getElementById('view-checkout')?.classList.contains('active'));
+    }
+
+    window.handleSendChat = async function(e, idInput = 'chatInput') {
       if (e) e.preventDefault();
-      const input = document.getElementById('chatInput');
+      const input = document.getElementById(idInput);
       const text = input.value.trim();
       if (!text) return;
 
@@ -2380,27 +2463,33 @@
     // Pinta los mensajes que faltan en pantalla, cada uno en su lugar según la hora en que se envió
     function renderizarChat(lista) {
       chatMensajes = lista;
-      const list = document.getElementById('chatMessagesList');
       let agregados = 0;
 
-      lista.forEach((msg, i) => {
-        if (chatBubbles.has(msg.id_mensaje)) return;
-        const bubble = crearBurbujaChat(msg);
-        const siguiente = lista.slice(i + 1).map(m => chatBubbles.get(m.id_mensaje)?.row).find(Boolean);
-        list.insertBefore(bubble.row, siguiente || null);
-        chatBubbles.set(msg.id_mensaje, bubble);
-        agregados++;
-      });
+      // El mismo chat se pinta en el del mapa y en el plegable de la pantalla de cobro
+      for (const vista of VISTAS_CHAT) {
+        const list = document.getElementById(vista.idLista);
+        if (!list) continue;
+        lista.forEach((msg, i) => {
+          if (vista.burbujas.has(msg.id_mensaje)) return;
+          const bubble = crearBurbujaChat(msg);
+          const siguiente = lista.slice(i + 1).map(m => vista.burbujas.get(m.id_mensaje)?.row).find(Boolean);
+          list.insertBefore(bubble.row, siguiente || null);
+          vista.burbujas.set(msg.id_mensaje, bubble);
+          agregados++;
+        });
+      }
 
       // Los que habían fallado se siguen reintentando: al guardarse se les saca el aviso
       for (const id of chatNoEnviados) {
-        const bubble = chatBubbles.get(id);
         const guardado = mensajeChatGuardado(id);
         if (guardado) chatNoEnviados.delete(id);
-        if (!bubble) continue;
-        bubble.timeLabel.textContent = guardado ? bubble.hora : `${bubble.hora} · No enviado`;
-        bubble.timeLabel.classList.toggle('text-brand-danger', !guardado);
-        bubble.timeLabel.classList.toggle('text-brand-textMuted', guardado);
+        for (const vista of VISTAS_CHAT) {
+          const bubble = vista.burbujas.get(id);
+          if (!bubble) continue;
+          bubble.timeLabel.textContent = guardado ? bubble.hora : `${bubble.hora} · No enviado`;
+          bubble.timeLabel.classList.toggle('text-brand-danger', !guardado);
+          bubble.timeLabel.classList.toggle('text-brand-textMuted', guardado);
+        }
       }
 
       if (agregados) scrollChatToBottom();
@@ -2434,41 +2523,30 @@
     function actualizarNoLeidosChat() {
       const ultimo = chatMensajes.filter(m => m.remitente !== 'cadete').at(-1)?.timestamp || '';
 
-      if (isChatOpen && ultimo > chatVistoHasta) {
+      if (chatALaVista() && ultimo > chatVistoHasta) {
         chatVistoHasta = ultimo;
         localStorage.setItem(`chat_visto_${pedidoActivo.id_pedido}`, ultimo);
       }
-      const unreadDot = document.getElementById('chatUnreadDot');
-      if (unreadDot) unreadDot.classList.toggle('hidden', !(ultimo > chatVistoHasta));
+      const hayNuevos = ultimo > chatVistoHasta;
+      document.getElementById('chatUnreadDot')?.classList.toggle('hidden', !hayNuevos);
+      document.getElementById('checkoutChatDot')?.classList.toggle('hidden', !hayNuevos);
     }
 
     function avisarMensajeEntrante(msg) {
-      if (!msg || isChatOpen) return;
+      if (!msg || chatALaVista()) return;
       if ("vibrate" in navigator) navigator.vibrate([100, 50, 100]);
     }
 
     function scrollChatToBottom() {
-      const list = document.getElementById('chatMessagesList');
-      if (list) list.scrollTop = list.scrollHeight;
+      for (const vista of VISTAS_CHAT) {
+        const list = document.getElementById(vista.idLista);
+        if (list) list.scrollTop = list.scrollHeight;
+      }
     }
 
     // -------------------------------------------------------------------------
     // 5. CALCULADORA & INCIDENCIAS
     // -------------------------------------------------------------------------
-    window.toggleCalcDrawer = function() {
-      const drawer = document.getElementById('calcDrawer');
-      const chevron = document.getElementById('calcToggleChevron');
-      const isHidden = drawer.classList.contains('hidden');
-      
-      if (isHidden) {
-        drawer.classList.remove('hidden');
-        chevron.innerText = 'Cerrar ▲';
-      } else {
-        drawer.classList.add('hidden');
-        chevron.innerText = 'Abrir ▼';
-      }
-    };
-
     function updateCalcUI() {
       const numericVal = parseInt(inputCashStr, 10) || 0;
       document.getElementById('calcDisplay').innerText = `$${numericVal.toLocaleString('es-AR')}`;
