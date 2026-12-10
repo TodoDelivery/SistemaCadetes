@@ -772,7 +772,9 @@
       mensajeChatGuardado,
       actualizarEstadoPedidoEnCurso,
       desconectarPedidoActivo,
-      resincronizarPedidoActivo
+      resincronizarPedidoActivo,
+      iniciarAvisoCobro,
+      detenerAvisoCobro
     } from '../Scripts/conexion_rt_pedido_en_curso.js';
     import { iniciarColaCadete } from '../Scripts/cola_cadete.js';
     import { cargarEstiloMapa, crearPin, mostrarDireccion, direccionDePunto } from '../Scripts/mapa_td.js';
@@ -2206,6 +2208,10 @@
       });
       const target = document.getElementById(screenId);
       if (target) target.classList.add('active');
+      // Pantalla de cobro: el cliente ve el monto a pagar mientras el cadete está en ella. Al volver al mapa se le
+      // avisa que se canceló (si no se estaba avisando, no se manda nada)
+      if (screenId === 'view-checkout') iniciarAvisoCobro(orderTotal);
+      else detenerAvisoCobro({ avisarCancelado: true });
       // El mapa estuvo oculto mientras se veía el cobro: que vuelva a medir su lienzo
       if (screenId === 'view-route' && map) requestAnimationFrame(() => map.resize());
     };
@@ -2526,6 +2532,8 @@
 
     window.completeOrderAndExit = async function() {
       if ("vibrate" in navigator) navigator.vibrate(80);
+      // Se entrega: el aviso de cobro deja de repetirse (el cliente lo cierra al ver 'entregado')
+      detenerAvisoCobro();
 
       // Calcular tiempo transcurrido en minutos
       let tiempoPedidoMinutos = 15;

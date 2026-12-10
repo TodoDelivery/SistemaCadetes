@@ -289,6 +289,52 @@ export async function actualizarEstadoPedidoEnCurso(nuevoEstado, datosExtra = {}
   }
 }
 
+// -------------------------------------------------------------------------
+// D) PAGO EN PROCESO: aviso al cliente del monto a pagar
+// -------------------------------------------------------------------------
+// Solo por broadcast, sin tocar la BD: mientras el cadete está en la pantalla de cobro el aviso se repite cada
+// COBRO_REPETIR_MS, así el cliente que abre o reconecta la pantalla lo recibe igual. El cliente lo cierra con
+// 'cobro_cancelado', con la entrega, o si deja de recibirlo un rato.
+const COBRO_REPETIR_MS = 5000;
+let relojCobro = null;
+
+function mandarAvisoCobro(evento, payload = {}) {
+  if (!channelPedidoActivo || !pedidoActual) return;
+  channelPedidoActivo.send({
+    type: 'broadcast',
+    event: evento,
+    payload: {
+      id_pedido: pedidoActual.id_pedido,
+      id_cadete: pedidoActual.id_cadete,
+      ...payload,
+      timestamp: new Date().toISOString()
+    }
+  }).catch(() => { /* sin señal: sale en la próxima repetición */ });
+}
+
+/**
+ * Empieza a avisar al cliente que se está cobrando y repite el aviso hasta detenerAvisoCobro
+ * @param {number} monto - Importe a cobrar en efectivo
+ */
+export function iniciarAvisoCobro(monto) {
+  detenerAvisoCobro();
+  const enviar = () => mandarAvisoCobro('cobro_en_proceso', { monto: Number(monto) || 0, repetir_ms: COBRO_REPETIR_MS });
+  enviar();
+  relojCobro = setInterval(enviar, COBRO_REPETIR_MS);
+}
+
+/**
+ * Deja de repetir el aviso de cobro
+ * @param {Object} [opciones]
+ * @param {boolean} [opciones.avisarCancelado] - el cadete volvió al mapa sin entregar: el cliente cierra el aviso
+ */
+export function detenerAvisoCobro({ avisarCancelado = false } = {}) {
+  const estabaAvisando = relojCobro !== null;
+  clearInterval(relojCobro);
+  relojCobro = null;
+  if (estabaAvisando && avisarCancelado) mandarAvisoCobro('cobro_cancelado');
+}
+
 /**
  * Al volver la red: trae los mensajes guardados mientras no había canal y manda los que quedaron sin salir
  */
@@ -310,6 +356,7 @@ export function actualizarDatosCadetePedidoActivo(datos) {
  * Desconecta el canal del pedido activo y detiene el GPS
  */
 export async function desconectarPedidoActivo() {
+  detenerAvisoCobro();
   detenerLatidoCadete();
   if (geoWatchId !== null && 'geolocation' in navigator) {
     navigator.geolocation.clearWatch(geoWatchId);
@@ -338,6 +385,8 @@ if (typeof window !== 'undefined') {
   window.actualizarEstadoPedidoEnCurso = actualizarEstadoPedidoEnCurso;
   window.actualizarDatosCadetePedidoActivo = actualizarDatosCadetePedidoActivo;
   window.desconectarPedidoActivo = desconectarPedidoActivo;
+  window.iniciarAvisoCobro = iniciarAvisoCobro;
+  window.detenerAvisoCobro = detenerAvisoCobro;
 }
 
 export default {
@@ -346,5 +395,7 @@ export default {
   mensajeChatGuardado,
   actualizarEstadoPedidoEnCurso,
   actualizarDatosCadetePedidoActivo,
-  desconectarPedidoActivo
+  desconectarPedidoActivo,
+  iniciarAvisoCobro,
+  detenerAvisoCobro
 };
