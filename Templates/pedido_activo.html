@@ -818,7 +818,7 @@
       detenerAvisoCobro
     } from '../Scripts/conexion_rt_pedido_en_curso.js';
     import { iniciarColaCadete } from '../Scripts/cola_cadete.js';
-    import { cargarEstiloMapa, crearPin, mostrarDireccion, direccionDePunto } from '../Scripts/mapa_td.js';
+    import { cargarEstiloMapa, crearPin, mostrarDireccion, direccionDePunto, COLOR_RUTA } from '../Scripts/mapa_td.js';
     import { crearPuckVehiculo, rumboPuck, modoPuck } from '../Scripts/vehiculo_mapa.js';
 
     let stage = 1; // 1: Al local, 2: Retirado / Al cliente
@@ -1109,7 +1109,7 @@
     let rumboGPS = { valor: null, t: 0 };
     let ultimoIconoManiobra = '';
 
-    const colorEtapa = () => (stage === 1 ? '#00E58F' : '#FFC800');
+    const colorEtapa = () => COLOR_RUTA;   // naranja de la marca en las dos etapas (al local y al cliente)
     const normAngulo = (a) => ((a % 360) + 360) % 360;
     const difAngulo = (a, b) => ((a - b + 540) % 360) - 180; // de b hacia a, por el lado corto
 
@@ -2362,7 +2362,7 @@
       document.getElementById('swipeLabelBase').innerText = 'Deslizar para confirmar entrega >>';
       document.getElementById('swipeLabelActive').innerText = 'Deslizar para confirmar entrega >>';
 
-      // El color de la etapa (deslizador, banner, ruta) pasa a amarillo con una transición
+      // El color de la etapa (deslizador y banner) pasa a amarillo con una transición; la ruta sigue naranja
       document.body.dataset.etapa = '2';
       document.getElementById('stageBar1')?.classList.add('llena');
       document.getElementById('stageBar2')?.classList.add('llena');

@@ -12,6 +12,9 @@
 
 const ESTILO_VECTORIAL = 'https://tiles.openfreemap.org/styles/dark';
 
+// Color de todas las rutas: el naranja de la marca, al local y al cliente (el mismo en las tres apps)
+export const COLOR_RUTA = '#FF5A1F';
+
 // Respaldo si el estilo vectorial no carga: los mosaicos de OpenStreetMap de antes, oscurecidos
 const ESTILO_RASTER = {
   version: 8,
@@ -124,7 +127,7 @@ function capaAntesDeEtiquetas(map) {
 }
 
 // Dibuja (o reemplaza) la ruta [[lng, lat], ...] con borde oscuro y brillo del color indicado
-export function ponerRuta(map, coordenadas, color = '#00E58F', id = 'ruta') {
+export function ponerRuta(map, coordenadas, color = COLOR_RUTA, id = 'ruta') {
   const datos = {
     type: 'Feature', properties: {},
     geometry: { type: 'LineString', coordinates: coordenadas || [] }
@@ -187,7 +190,7 @@ export function encuadrarRecorrido(map, { pitch = 50, bajada = false, duracion =
 
 // Pone los pines, encuadra con la "bajada" de cámara y después dibuja la ruta por calles.
 // Devuelve una promesa con la ruta por calles (o null si no hubo servicio / no hay retiro)
-export function mostrarOfertaEnMapa(map, pedido, { color = '#00E58F', nombreLocal = 'Local', nombreCliente = 'Cliente', pitch = 50 } = {}) {
+export function mostrarOfertaEnMapa(map, pedido, { color = COLOR_RUTA, nombreLocal = 'Local', nombreCliente = 'Cliente', pitch = 50 } = {}) {
   if (!map || !pedido) return Promise.resolve(null);
   const dest = { lat: Number(pedido.latitud_dest) || -31.5390, lng: Number(pedido.longitud_dest) || -68.5320 };
   const orgLat = Number(pedido.latitud_org), orgLng = Number(pedido.longitud_org);

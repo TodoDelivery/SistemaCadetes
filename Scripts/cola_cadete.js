@@ -301,7 +301,7 @@ async function mostrarMapaHoja(lienzo, pedido, titulo) {
       return;
     }
     mapaHoja = map;
-    mostrarOfertaEnMapa(map, pedido, { color: '#FFC800', nombreLocal: titulo });
+    mostrarOfertaEnMapa(map, pedido, { nombreLocal: titulo });
   } catch (err) {
     console.warn('[Cola] Sin mapa para la oferta:', err);
   }
