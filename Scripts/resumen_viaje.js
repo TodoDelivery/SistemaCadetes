@@ -353,9 +353,13 @@ export function crearResumenViaje(marco, { tema = 'claro', boton = null, alAlter
     const desde = puntoValido(datos.cadete) ? datos.cadete : null;
     let texto = '';
     if (desde && puntoValido(meta)) {
-      const d = distanciaMetros(desde, meta);
+      // Con ruta por calles (datos.distanciaRuta) se usa esa distancia; si no, la línea recta
+      const porCalles = Number.isFinite(datos.distanciaRuta) && datos.distanciaRuta > 0;
+      const d = porCalles ? datos.distanciaRuta : distanciaMetros(desde, meta);
       const r = textoRumbo(rumboGrados(desde, meta));
-      texto = frase ? frase(textoDistancia(d), r, datos) : `A ${textoDistancia(d)} en línea recta, ${r}`;
+      texto = frase
+        ? frase(textoDistancia(d), r, { ...datos, porCalles })
+        : `A ${textoDistancia(d)} ${porCalles ? 'por calles' : 'en línea recta'}, ${r}`;
     } else if (puntoValido(datos.retiro) && puntoValido(datos.entrega)) {
       texto = `Recorrido de ${textoDistancia(distanciaMetros(datos.retiro, datos.entrega))} en línea recta`;
     }

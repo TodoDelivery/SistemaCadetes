@@ -9,7 +9,19 @@ const CACHE_MAPA = 'td-cadetes-mapa-v1';
 const MAX_MAPA = 1500; // entradas; al pasarse se borran las más viejas
 let guardadosDesdeRecorte = 0;
 
-self.addEventListener('install', () => self.skipWaiting());
+// Para calcular rutas sin señal desde el primer viaje: el ruteo y las calles de la zona donde trabajamos.
+// Las demás zonas (data/calles/zonas.json) se guardan solas la primera vez que se usan con señal.
+const PRECARGA = [
+  'Scripts/ruteo_local.js',
+  'data/calles/zonas.json',
+  'data/calles/pico_truncado.json'
+];
+
+self.addEventListener('install', (event) => {
+  self.skipWaiting();
+  // Si falla (sin señal al instalar), no frena la instalación: se guardan al usarlos
+  event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(PRECARGA)).catch(() => {}));
+});
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys()

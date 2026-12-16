@@ -1,0 +1,27 @@
+{
+  "v": 1,
+  "zonas": [
+    {
+      "id": "pico_truncado",
+      "nombre": "Pico Truncado",
+      "bbox": [
+        -46.835,
+        -68.02,
+        -46.765,
+        -67.89
+      ],
+      "archivo": "pico_truncado.json"
+    },
+    {
+      "id": "san_juan",
+      "nombre": "San Juan",
+      "bbox": [
+        -31.6,
+        -68.64,
+        -31.48,
+        -68.42
+      ],
+      "archivo": "san_juan.json"
+    }
+  ]
+}

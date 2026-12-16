@@ -249,7 +249,7 @@ function abrirHoja(pedido) {
           <div class="cola-ganancia"><b data-ganancia>$0</b><small>Ganás</small></div>
         </div>
         <div class="cola-datos cola-paso" style="--i:1">
-          <div class="cola-dato"><small>Cobrar en efectivo</small><b data-total></b></div>
+          <div class="cola-dato"><small>Monto a cobrar</small><b data-total></b></div>
           <div class="cola-dato"><small>Empieza</small><b>Al terminar este</b></div>
         </div>
         <div class="cola-recorrido cola-paso" style="--i:2">

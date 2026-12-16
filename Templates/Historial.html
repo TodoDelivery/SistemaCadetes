@@ -213,7 +213,7 @@
         </div>
         <div class="flex justify-between gap-3">
           <span class="text-brand-textMuted font-medium">Cobrado al cliente:</span>
-          <span id="modalPaymentType" class="font-bold text-brand-warning text-right">Efectivo: $0</span>
+          <span id="modalPaymentType" class="font-bold text-brand-warning text-right">Monto: $0</span>
         </div>
         <div class="pt-2 border-t border-brand-border/60 flex justify-between items-center">
           <span class="font-bold text-white">Tu Ganancia acreditada (<span id="modalPctCadete">—</span>):</span>
@@ -472,7 +472,7 @@
       document.getElementById('modalPctCadete').innerText = textoComisionPedidos([pedido], comision, true);
       document.getElementById('modalTime').innerText = fecha.toLocaleString('es-AR');
       document.getElementById('modalDistance').innerText = `${pedido.tipo_paquete || 'Bolsa de Comida'} • Duración: ${duracionModal}`;
-      document.getElementById('modalPaymentType').innerText = `Efectivo: $${costo.toLocaleString('es-AR')}`;
+      document.getElementById('modalPaymentType').innerText = `Monto: $${costo.toLocaleString('es-AR')}`;
       pintarChat(pedido);
 
       const modal = document.getElementById('tripDetailModal');

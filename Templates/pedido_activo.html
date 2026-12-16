@@ -497,7 +497,7 @@
             </span>
             <span class="text-xs font-bold text-brand-textMuted uppercase tracking-wide whitespace-nowrap">A cobrar</span>
           </div>
-          <span id="cashBannerAmount" class="text-sm font-black text-brand-warning tracking-tight whitespace-nowrap">$8.500 EFECTIVO</span>
+          <span id="cashBannerAmount" class="text-sm font-black text-brand-warning tracking-tight whitespace-nowrap">$8.500 A COBRAR</span>
         </div>
         </div>
         </div>
@@ -578,7 +578,7 @@
         <!-- Tarjeta Importe Gigante -->
         <section class="bg-brand-surface border border-brand-warning/30 rounded-3xl p-5 text-center shadow-xl">
           <span class="text-[10px] font-extrabold uppercase tracking-widest text-brand-warning bg-brand-warning/10 px-3 py-1 rounded-full border border-brand-warning/20 inline-block mb-1">
-            Cobro Requerido en Efectivo
+            Monto a Cobrar
           </span>
           <div id="checkoutTotalAmount" class="text-4xl font-black text-white tracking-tight my-1.5">$8.500</div>
           <p id="checkoutEarningsAmount" class="text-xs font-bold text-brand-accent">+$2.450 ganancia acreditada a tu cuenta</p>
@@ -777,6 +777,7 @@
     import { iniciarReclamo } from '../Scripts/reclamos.js';
     import { cargarEstiloMapa, crearPin, mostrarDireccion, direccionDePunto, COLOR_RUTA } from '../Scripts/mapa_td.js';
     import { crearPuckVehiculo, rumboPuck, modoPuck } from '../Scripts/vehiculo_mapa.js';
+    import { rutaPorCalles, precargarCalles, callesGeoJSON } from '../Scripts/ruteo_local.js';
 
     let stage = 1; // 1: Al local, 2: Retirado / Al cliente
     let comision = COMISION_POR_DEFECTO; // % que se rinde a la empresa (lo edita el admin)
@@ -1004,7 +1005,7 @@
       document.getElementById('destinationTitle').innerText = storeName;
       const tagPatente = pedidoActivo.patente_cadete ? ` • Pat: [${pedidoActivo.patente_cadete}]` : '';
       document.getElementById('orderIdText').innerText = `Orden #${pedidoActivo.id_pedido} • ${pedidoActivo.tipo_paquete || 'Pedido'}${tagPatente}`;
-      document.getElementById('cashBannerAmount').innerText = `$${orderTotal.toLocaleString('es-AR')} EFECTIVO`;
+      document.getElementById('cashBannerAmount').innerText = `$${orderTotal.toLocaleString('es-AR')} A COBRAR`;
 
       // Teléfono del cliente
       const phoneLink = document.getElementById('clientPhoneLink');
@@ -1192,6 +1193,7 @@
       map.on('load', () => {
         mapaListo = true;
         agregarCapasRuta();
+        ponerCallesLocales();
         if (ultimaRuta) dibujarRuta(ultimaRuta);
         actualizarRutaYNavegacion();
       });
@@ -1234,7 +1236,7 @@
           actualizarVista();
         },
         frase: (distancia, rumbo, datos) =>
-          `${datos.objetivo === 'retiro' ? 'El local' : 'El cliente'} queda a ${distancia} en línea recta, ${rumbo}`
+          `${datos.objetivo === 'retiro' ? 'El local' : 'El cliente'} queda a ${distancia} ${datos.porCalles ? 'por calles' : 'en línea recta'}, ${rumbo}`
       });
       ajustarMarcoResumen();
       actualizarVista();
@@ -1250,8 +1252,9 @@
             if (anterior === 'sin_red') mostrarAvisoMapa('Volvió la conexión');
             resincronizarViaje(nueva);
           } else if (nueva === 'sin_red' && anterior !== 'desconocida') {
-            mostrarAvisoMapa('Sin señal · seguís con el mapa y la ruta guardados');
+            mostrarAvisoMapa('Sin señal · la ruta se calcula en tu celular');
           }
+          if (nueva === 'sin_red') ponerCallesLocales();
         }
       });
 
@@ -1337,8 +1340,9 @@
       let verResumen;
       if (sinMapa) verResumen = true; // sin mapa no hay otra cosa que mostrar
       else if (preferenciaVista !== 'auto') verResumen = preferenciaVista === 'resumen';
-      // Un mapa ya dibujado sigue sin señal: usa la copia de mosaicos del service worker y la ruta guardada
-      else verResumen = mapaFallo || (!mapaDibujado && senalMala);
+      // Sin señal se sigue con el mapa: mosaicos guardados por el service worker, las calles de la zona
+      // dibujadas por la app y la ruta calculada en el celular. El resumen queda solo si el mapa no carga.
+      else verResumen = mapaFallo;
       resumen.actualizar(datosResumen());
       if (verResumen !== resumen.visible()) {
         resumen.mostrar(verResumen);
@@ -1361,7 +1365,9 @@
       const total = Number(orderTotal) || 0;
       return {
         senal,
-        motivo: mapaFallo || sinMapa ? 'mapa' : 'manual',
+        motivo: mapaFallo || sinMapa ? 'mapa' : senal === 'sin_red' || senal === 'lenta' ? senal : 'manual',
+        // Lo que falta por calles (ruta real, guardada o calculada en el celular)
+        distanciaRuta: ultimaRuta?.steps?.length || ultimaRuta?.local ? ultimaRuta.distance : null,
         actualizado: ultimaActualizacion,
         retiro: punto(p.latitud_org, p.longitud_org),
         entrega: punto(p.latitud_dest, p.longitud_dest),
@@ -1376,7 +1382,7 @@
         persona: {
           rol: 'Cliente',
           nombre: p.cliente_nombre || 'Cliente',
-          detalle: `Orden #${p.id_pedido}${total ? ` · Cobrar $${total.toLocaleString('es-AR')} en efectivo` : ''}`,
+          detalle: `Orden #${p.id_pedido}${total ? ` · Monto a cobrar $${total.toLocaleString('es-AR')}` : ''}`,
           telefono: p.cliente_telefono
         }
       };
@@ -1465,6 +1471,36 @@
         layout: { 'line-join': 'round', 'line-cap': 'round' },
         paint: { 'line-color': colorEtapa(), 'line-width': ancho(4, 9) }
       }, primeraEtiqueta);
+    }
+
+    // Calles de la zona dibujadas por la app (data/calles): se ven aunque no haya mosaicos guardados.
+    // Van con el estilo de respaldo (sin estilo vectorial) o cuando se corta la señal.
+    let callesLocalesPuestas = false;
+    async function ponerCallesLocales() {
+      if (!map || !mapaListo || callesLocalesPuestas) return;
+      const respaldo = Boolean(map.getSource('osm'));
+      if (!respaldo && senal !== 'sin_red') return;
+      const punto = stage === 1
+        ? { lat: Number(pedidoActivo.latitud_org), lng: Number(pedidoActivo.longitud_org) }
+        : { lat: Number(pedidoActivo.latitud_dest), lng: Number(pedidoActivo.longitud_dest) };
+      callesLocalesPuestas = true;
+      const datos = await callesGeoJSON(punto).catch(() => null);
+      if (!datos || !map || map.getSource('calles-locales')) {
+        if (!datos) callesLocalesPuestas = false;
+        return;
+      }
+      const ancho = (a, b) => ['interpolate', ['linear'], ['zoom'], 12, a, 18, b];
+      const principal = ['match', ['get', 'tipo'], ['motorway', 'trunk', 'primary', 'secondary', 'tertiary'], true, false];
+      map.addSource('calles-locales', { type: 'geojson', data: datos });
+      const antes = map.getLayer('ruta-brillo') ? 'ruta-brillo' : undefined;
+      map.addLayer({
+        id: 'calles-locales', type: 'line', source: 'calles-locales',
+        layout: { 'line-join': 'round', 'line-cap': 'round' },
+        paint: {
+          'line-color': ['case', principal, '#3A4150', '#262B36'],
+          'line-width': ['case', principal, ancho(2.5, 14), ancho(1.2, 9)]
+        }
+      }, antes);
     }
 
     function dibujarRuta(ruta) {
@@ -1794,6 +1830,7 @@
               };
               guardarRuta(destino, ruta);
               guardarMosaicosDelRecorrido(ruta, destino);
+              precargarCalles(destino); // deja guardadas las calles de la zona para calcular sin señal
               return ruta;
             }
           }
@@ -1804,11 +1841,21 @@
         }
       }
 
-      // Sin servicio: se sigue la última ruta real hacia este mismo destino, con el GPS del celular
+      // Sin servicio: se sigue la última ruta real hacia este mismo destino, con el GPS del celular,
+      // mientras el cadete vaya por ella. Si se salió (o no hay ruta guardada), el celular calcula el
+      // recorrido por calles con la red de la zona (Scripts/ruteo_local.js).
       const guardada = leerRutaGuardada(destino);
-      if (guardada) return rutaLocal(guardada, origen);
+      const sobreGuardada = guardada ? rutaLocal(guardada, origen) : null;
+      if (sobreGuardada && !sobreGuardada.fueraDeRuta) return sobreGuardada;
+      try {
+        const porCalles = await rutaPorCalles(origen, destino);
+        if (porCalles) return porCalles;
+      } catch (err) {
+        console.warn('[Ruteo local] No se pudo calcular:', err);
+      }
+      if (sobreGuardada) return sobreGuardada;
 
-      // Fallback si la API no está disponible y no hay ruta guardada: línea recta
+      // Sin ruta guardada ni calles de la zona: línea recta
       const dist = calcularDistanciaM(origen.lat, origen.lng, destino.lat, destino.lng);
       return {
         coordinates: [[origen.lat, origen.lng], [destino.lat, destino.lng]],
