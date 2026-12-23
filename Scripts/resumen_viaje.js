@@ -11,6 +11,8 @@
 //   * esperarMapaListo(): avisa si el mapa terminó de dibujarse dentro del tiempo dado.
 //   * asegurarMapLibre(): vuelve a bajar MapLibre si no había llegado (para reintentar el mapa).
 
+import { pintarFoto } from './foto_perfil.js';
+
 export const ESPERA_MAPA_MS = 20000; // el mapa es pesado: se le da este margen antes de pasar al resumen
 
 // ---------------- Distancias y rumbos ----------------
@@ -370,7 +372,10 @@ export function crearResumenViaje(marco, { tema = 'claro', boton = null, alAlter
     const p = datos.persona;
     $('persona').hidden = !p?.nombre;
     if (p?.nombre) {
-      $('iniciales').textContent = inicialesDe(p.nombre) || '?';
+      const circulo = $('iniciales');
+      const letras = inicialesDe(p.nombre) || '?';
+      if (circulo.textContent !== letras) circulo.textContent = letras;
+      pintarFoto(circulo, p.foto);
       $('rol').textContent = p.rol || '';
       $('nombre').textContent = p.nombre;
       $('detalle').textContent = p.detalle || '';

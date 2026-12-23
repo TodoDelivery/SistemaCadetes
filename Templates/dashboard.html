@@ -747,6 +747,7 @@
     import { iniciarColaCadete, detenerColaCadete } from '../Scripts/cola_cadete.js';
     import { reintentarEstadosPendientes, vigilarEstadosPendientes } from '../Scripts/estados_pendientes.js';
     import { misReclamos } from '../Scripts/reclamos.js';
+    import { pintarFoto, urlFotoCadete, pedirSelfieSiFalta, olvidarSelfiePospuesta } from '../Scripts/foto_perfil.js';
 
     // Una entrega (o un retiro) confirmada sin señal queda guardada en el celular: se manda apenas haya red
     vigilarEstadosPendientes();
@@ -898,6 +899,16 @@
           });
           window.actualizarUIEstadoServicio(true);
         }
+
+        // Sin foto de perfil: se le pide una selfie (ya conectado, así puede recibir pedidos mientras tanto)
+        if (dbCad) {
+          pedirSelfieSiFalta(dbCad, (ruta) => {
+            cadeteActual.foto_cad = ruta;
+            localStorage.setItem('cadet_session', JSON.stringify(cadeteActual));
+            renderizarPerfilCadete();
+            sincronizarDatosDropdown();
+          });
+        }
       } catch (e) {
         console.warn('Error al verificar perfil en BD:', e);
       }
@@ -958,6 +969,7 @@
           .substring(0, 2)
           .toUpperCase() || 'C';
         avatarEl.innerText = initials;
+        pintarFoto(avatarEl, urlFotoCadete(cadeteActual.foto_cad));
       }
 
       if (badgeEl) {
@@ -1367,6 +1379,7 @@
           sessionStorage.removeItem(`active_order_${cadeteActual.id_cad}`);
           localStorage.removeItem(`rejected_orders_${cadeteActual.id_cad}`);
           sessionStorage.removeItem(`rejected_orders_${cadeteActual.id_cad}`);
+          olvidarSelfiePospuesta(cadeteActual.id_cad);
         }
         localStorage.removeItem('cadet_session');
         sessionStorage.removeItem('cadet_tab_id');
@@ -1942,7 +1955,10 @@
       const plateEl = document.getElementById('dropdownProfilePlateText');
       const statusEl = document.getElementById('dropdownProfileStatus');
 
-      if (avatarEl) avatarEl.innerText = initials;
+      if (avatarEl) {
+        avatarEl.innerText = initials;
+        pintarFoto(avatarEl, urlFotoCadete(cadeteActual?.foto_cad));
+      }
       if (nameEl) nameEl.innerText = nombre;
       if (badgeEl) badgeEl.innerText = `Cadete #${cadeteActual?.id_cad || 1}`;
       if (phoneEl) phoneEl.innerText = formatearTelefono(cadeteActual?.telef_cad) || 'No registrado';

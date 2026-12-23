@@ -775,6 +775,7 @@
     } from '../Scripts/conexion_rt_pedido_en_curso.js';
     import { iniciarColaCadete } from '../Scripts/cola_cadete.js';
     import { iniciarReclamo } from '../Scripts/reclamos.js';
+    import { pintarFoto } from '../Scripts/foto_perfil.js';
     import { cargarEstiloMapa, crearPin, mostrarDireccion, direccionDePunto, COLOR_RUTA } from '../Scripts/mapa_td.js';
     import { crearPuckVehiculo, rumboPuck, modoPuck } from '../Scripts/vehiculo_mapa.js';
     import { rutaPorCalles, precargarCalles, callesGeoJSON } from '../Scripts/ruteo_local.js';
@@ -955,13 +956,14 @@
         if (pedidoActivo.id_cliente) {
           const { data: dbCli } = await supabase
             .from('Clientes')
-            .select('nombre_cliente, telefono_cliente')
+            .select('nombre_cliente, telefono_cliente, foto_cliente')
             .eq('id_cliente', pedidoActivo.id_cliente)
             .maybeSingle();
 
           if (dbCli) {
             pedidoActivo.cliente_nombre = dbCli.nombre_cliente;
             pedidoActivo.cliente_telefono = dbCli.telefono_cliente;
+            pedidoActivo.cliente_foto = dbCli.foto_cliente;
           }
         }
 
@@ -1032,6 +1034,7 @@
       const clientName = pedidoActivo.cliente_nombre || 'Cliente';
       document.getElementById('chatClientName').innerText = clientName;
       document.getElementById('chatClientInitials').innerText = clientName.split(' ').map(w => w[0]).join('').substring(0, 2).toUpperCase() || 'CL';
+      pintarFoto(document.getElementById('chatClientInitials').parentElement, pedidoActivo.cliente_foto);
     }
 
     // -------------------------------------------------------------------------
@@ -1383,7 +1386,8 @@
           rol: 'Cliente',
           nombre: p.cliente_nombre || 'Cliente',
           detalle: `Orden #${p.id_pedido}${total ? ` · Monto a cobrar $${total.toLocaleString('es-AR')}` : ''}`,
-          telefono: p.cliente_telefono
+          telefono: p.cliente_telefono,
+          foto: p.cliente_foto
         }
       };
     }
