@@ -65,7 +65,7 @@
     </div>
     <div id="mensajes" class="flex-1 px-4 sm:px-5 py-2 flex flex-col gap-2.5" aria-live="polite"></div>
     <p id="avisoResuelto" class="hidden mx-4 sm:mx-5 mb-2 px-3 py-2 rounded-xl bg-brand-accent/10 border border-brand-accent/30 text-brand-accent text-[11px] font-bold">
-      ✅ La central dio este reclamo por resuelto. Si escribís, se vuelve a abrir.
+      ✅ La central dio este reclamo por resuelto. Si el problema sigue, hacé un reclamo nuevo.
     </p>
     <form id="formMensaje" class="sticky bottom-0 p-3 sm:p-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] bg-brand-bg/95 backdrop-blur border-t border-brand-border/60 flex items-end gap-2">
       <label for="inpMensaje" class="sr-only">Mensaje para la central</label>
@@ -247,7 +247,9 @@
       pintarChip($('chipEstado'), r.estado);
       $('datoReclamo').textContent = new Date(r.creado_en).toLocaleDateString('es-AR', { day: 'numeric', month: 'long' });
       $('tituloReclamo').textContent = r.motivo;
+      // Resuelto: no se puede escribir más; solo la central lo reabre
       $('avisoResuelto').classList.toggle('hidden', r.estado !== 'resuelto');
+      $('formMensaje').classList.toggle('hidden', r.estado === 'resuelto');
 
       enlaceWhatsappCentral(textoWhatsapp(cadeteActual, r)).then(href => {
         const link = $('linkWhatsapp');

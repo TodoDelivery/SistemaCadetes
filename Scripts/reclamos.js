@@ -80,7 +80,7 @@ export function escucharReclamos(idCad, alCambiar) {
 
 export function errorReclamo(err) {
   const msj = String(err?.message || '');
-  if (/muchos reclamos|vacío|motivo|no es tuyo/i.test(msj)) return msj;
+  if (/muchos reclamos|vacío|motivo|no es tuyo|ya está resuelto/i.test(msj)) return msj;
   return 'No se pudo enviar. Revisá tu conexión e intentá de nuevo.';
 }
 
