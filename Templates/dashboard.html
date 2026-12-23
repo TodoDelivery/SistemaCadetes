@@ -346,6 +346,7 @@
               <span id="dropdownProfileBadge" class="td-chip text-brand-accent">Cadete #--</span>
               <span id="dropdownProfileStatus" class="td-chip text-brand-accent">En turno</span>
             </div>
+            <button type="button" onclick="cambiarFotoPerfil()" class="mt-1 py-2 text-sm font-bold text-brand-accent">Cambiar foto</button>
           </div>
         </div>
         <button type="button" onclick="closeCadetProfileDropdown()" class="td-icon-btn shrink-0" aria-label="Cerrar">
@@ -747,7 +748,7 @@
     import { iniciarColaCadete, detenerColaCadete } from '../Scripts/cola_cadete.js';
     import { reintentarEstadosPendientes, vigilarEstadosPendientes } from '../Scripts/estados_pendientes.js';
     import { misReclamos } from '../Scripts/reclamos.js';
-    import { pintarFoto, urlFotoCadete, pedirSelfieSiFalta, olvidarSelfiePospuesta } from '../Scripts/foto_perfil.js';
+    import { pintarFoto, urlFotoCadete, pedirSelfieSiFalta, cambiarFoto, olvidarSelfiePospuesta } from '../Scripts/foto_perfil.js';
 
     // Una entrega (o un retiro) confirmada sin señal queda guardada en el celular: se manda apenas haya red
     vigilarEstadosPendientes();
@@ -902,12 +903,7 @@
 
         // Sin foto de perfil: se le pide una selfie (ya conectado, así puede recibir pedidos mientras tanto)
         if (dbCad) {
-          pedirSelfieSiFalta(dbCad, (ruta) => {
-            cadeteActual.foto_cad = ruta;
-            localStorage.setItem('cadet_session', JSON.stringify(cadeteActual));
-            renderizarPerfilCadete();
-            sincronizarDatosDropdown();
-          });
+          pedirSelfieSiFalta(dbCad, aplicarFotoNueva);
         }
       } catch (e) {
         console.warn('Error al verificar perfil en BD:', e);
@@ -948,6 +944,18 @@
         if (btn) btn.disabled = false;
         renderAvisoPush();
       }
+    };
+
+    function aplicarFotoNueva(ruta) {
+      cadeteActual.foto_cad = ruta;
+      localStorage.setItem('cadet_session', JSON.stringify(cadeteActual));
+      renderizarPerfilCadete();
+      sincronizarDatosDropdown();
+    }
+
+    window.cambiarFotoPerfil = function () {
+      closeCadetProfileDropdown();
+      cambiarFoto(cadeteActual, aplicarFotoNueva);
     };
 
     // Renderizar datos del cadete en el Header del Dashboard

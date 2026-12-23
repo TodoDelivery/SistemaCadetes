@@ -1,5 +1,5 @@
 // =========================================================================
-// FOTO DE PERFIL: mostrarla y pedir la selfie al cadete que no tiene
+// FOTO DE PERFIL: mostrarla, pedir la selfie al cadete que no tiene y cambiarla desde su perfil
 // =========================================================================
 import { supabase, SUPABASE_URL } from './conexion_supabase.js';
 
@@ -64,13 +64,26 @@ export const olvidarSelfiePospuesta = (idCad) => sessionStorage.removeItem(clave
 
 /**
  * Muestra la pantalla de la selfie si el cadete no tiene foto y no tocó "Más tarde" en este ingreso.
- * Va con z-40: una oferta de pedido (z-50) siempre queda por encima.
  * @param {{ id_cad: number, foto_cad?: string|null }} cadete fila leída de la base
  * @param {(ruta: string) => void} alGuardar
  */
 export function pedirSelfieSiFalta(cadete, alGuardar) {
   // undefined: la base todavía no tiene la columna o no se pudo leer; no se pide a ciegas
   if (cadete?.foto_cad !== null || sessionStorage.getItem(clavePospuesta(cadete.id_cad))) return;
+  abrirSelfie(cadete, alGuardar, {
+    titulo: 'Sacate una selfie',
+    salir: 'Más tarde',
+    alSalir: () => sessionStorage.setItem(clavePospuesta(cadete.id_cad), '1')
+  });
+}
+
+/** Desde el perfil: saca otra foto y reemplaza la que tenía. "Cancelar" deja la anterior. */
+export function cambiarFoto(cadete, alGuardar) {
+  abrirSelfie(cadete, alGuardar, { titulo: 'Cambiá tu foto', salir: 'Cancelar' });
+}
+
+/** Pantalla de la selfie. Va con z-40: una oferta de pedido (z-50) siempre queda por encima. */
+function abrirSelfie(cadete, alGuardar, { titulo, salir, alSalir }) {
   if (document.getElementById('pantallaSelfie')) return;
 
   const pantalla = document.createElement('div');
@@ -87,21 +100,24 @@ export function pedirSelfieSiFalta(cadete, alGuardar) {
         </svg>
       </div>
       <div class="space-y-2">
-        <h2 id="tituloSelfie" class="text-xl font-extrabold text-white">Sacate una selfie</h2>
+        <h2 id="tituloSelfie" class="text-xl font-extrabold text-white">${titulo}</h2>
         <p data-texto class="text-sm text-brand-textMuted">Va a ser tu foto de perfil. La ven los clientes y la central. Que se te vea bien la cara, sin casco.</p>
         <p data-error role="alert" class="hidden text-sm font-bold text-brand-danger"></p>
       </div>
       <input data-camara type="file" accept="image/*" capture="user" class="hidden" />
       <div class="space-y-3">
         <button data-principal type="button" class="w-full py-4 rounded-2xl bg-brand-accent text-brand-bg font-extrabold disabled:opacity-60">Abrir la cámara</button>
-        <button data-secundario type="button" class="w-full py-3 rounded-2xl text-brand-textMuted font-bold disabled:opacity-60">Más tarde</button>
+        <button data-otra type="button" class="hidden w-full py-3 rounded-2xl text-white font-bold disabled:opacity-60">Sacar otra</button>
+        <button data-salir type="button" class="w-full py-3 rounded-2xl text-brand-textMuted font-bold disabled:opacity-60">${salir}</button>
       </div>
     </div>`;
   document.body.append(pantalla);
 
   const $ = (n) => pantalla.querySelector(`[data-${n}]`);
-  const camara = $('camara'), principal = $('principal'), secundario = $('secundario');
+  const camara = $('camara'), principal = $('principal'), otra = $('otra'), botonSalir = $('salir');
+  const bloquear = (si) => { principal.disabled = otra.disabled = botonSalir.disabled = si; };
   let foto = null;
+  pintarFoto($('vista'), urlFotoCadete(cadete.foto_cad)); // la que tiene ahora, si tiene
   let vistaUrl = '';
 
   const mostrarError = (texto) => {
@@ -133,12 +149,12 @@ export function pedirSelfieSiFalta(cadete, alGuardar) {
     img.className = 'w-full h-full object-cover';
     $('vista').replaceChildren(img);
     principal.textContent = 'Usar esta foto';
-    secundario.textContent = 'Sacar otra';
+    otra.classList.remove('hidden');
   };
 
   principal.onclick = async () => {
     if (!foto) return camara.click();
-    principal.disabled = secundario.disabled = true;
+    bloquear(true);
     principal.textContent = 'Guardando…';
     mostrarError('');
     try {
@@ -148,15 +164,15 @@ export function pedirSelfieSiFalta(cadete, alGuardar) {
     } catch (err) {
       console.error('[Selfie] No se pudo guardar:', err);
       mostrarError('No pudimos guardar la foto. Revisá la conexión y probá de nuevo.');
-      principal.disabled = secundario.disabled = false;
+      bloquear(false);
       principal.textContent = 'Usar esta foto';
-      secundario.textContent = 'Más tarde'; // sin señal no puede quedar trabado acá
     }
   };
 
-  secundario.onclick = () => {
-    if (secundario.textContent === 'Sacar otra') return camara.click();
-    sessionStorage.setItem(clavePospuesta(cadete.id_cad), '1');
+  otra.onclick = () => camara.click();
+
+  botonSalir.onclick = () => {
+    alSalir?.();
     cerrar();
   };
 }
